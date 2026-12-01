@@ -67,6 +67,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 - Verify falls back to indexers of the same tracker when the library provider has no `.torrent`: only a torrent whose computed infohash matches is kept, stored without announce and sealed with `NECROMANCIARR_SECRET_KEY` (not sealed, and no key needed, when a `trackers` entry covers the tracker); the candidate's `source` becomes the indexer; the stage result lists `searched_sources`, and new reasons `indexer_unavailable`, `indexer_access_denied`, `indexer_hostile_response`, `foreign_download_host` and `magnet_only` explain skipped indexers and items (an unavailable, refusing, hostile or unreadable indexer is set aside for the rest of the run, and like an exhausted budget leaves the candidate for the next run).
 
 ### Changed
+- The Configuration page help for `libraryApi` no longer says the token goes in the URL: it points to the separate library provider token setting.
 - Secret fields of the Configuration page (API keys, passwords, the library API URL) are masked text fields instead of password fields: the browser no longer offers to generate a password in them, and a Show button lets you check what you typed.
 - The `NECROMANCIARR_AUTH_TOKEN` token only creates the account: once an account exists, any `Authorization` header is refused (401 `bearer_disabled`), and `account reset` reopens it with no restart.
 - Command options are recognised only in their `--name` form: a bare or single-dash token such as `yes` or `-json` is refused with exit 2 instead of being read as an option.

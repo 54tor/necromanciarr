@@ -847,7 +847,7 @@
       "fsProviderName": "Minuscules, chiffres et tirets uniquement (ex. icue) ; ce nom sert dans sftp://nom/….",
       "indexerUrl": "Adresse du flux Torznab en clair, sans requête (ni ?apikey=) ni segment proxy : la clé de l’indexeur a son propre champ.",
       "keepalive": "Durée : 15s, 1m.",
-      "libraryApi": "URL de l’API de la bibliothèque (jeton éventuel compris).",
+      "libraryApi": "URL de l’API de la bibliothèque. Le jeton se saisit à part, dans le réglage « Jeton du fournisseur de bibliothèque ».",
       "libraryToken": "Jeton Bearer envoyé à l’API de la bibliothèque ; la variable LIBRARY_PROVIDER_TOKEN, si elle existe, l’emporte.",
       "localPath": "Chemin absolu sur ce serveur.",
       "minFileAge": "Durée : 10m, 2h.",
