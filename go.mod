@@ -12,6 +12,7 @@ require (
 	github.com/dop251/goja v0.0.0-20261122185237-35fdc4b88e39
 	github.com/getkin/kin-openapi v0.146.0
 	github.com/go-webauthn/webauthn v0.18.2
+	github.com/moistari/rls v0.6.0
 	github.com/pkg/sftp v1.13.13
 	github.com/pquerna/otp v1.5.0
 	golang.org/x/crypto v0.59.0
