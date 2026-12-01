@@ -101,7 +101,7 @@ func serviceWithCapsReader(capsError error) (Service, *int, *config.TorznabIndex
 type indexerCapsReader struct{ err error }
 
 func (reader indexerCapsReader) Caps(context.Context) (torznab.Caps, error) {
-	return torznab.Caps{Modes: map[string][]string{"movie": {"q"}}}, reader.err
+	return torznab.Caps{Modes: map[string][]string{"search": {"q"}}}, reader.err
 }
 
 func TestTestCandidate_torznabReadsOnlyTheCapsOfTheIndexerBuiltLikeAStoredOne(t *testing.T) {
