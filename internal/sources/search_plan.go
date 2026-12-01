@@ -53,52 +53,19 @@ func searchCategories(advertised, configured []int, series bool) (categories []i
 	return categories, len(categories) > 0
 }
 
-// planQueries donne les recherches d'un groupe, dans l'ordre : par identifiant si les capacités l'annoncent, puis par
-// texte. Saison et épisode ne partent que connus (> 0) : jamais season=0&ep=0 ni S00E00 tirés de valeurs inconnues.
+// planQueries donne la recherche texte du groupe. Saison et épisode ne partent que connus (> 0) : jamais season=0&ep=0
+// ni S00E00 tirés de valeurs inconnues.
 func planQueries(caps torznab.Caps, media MediaQuery, categories []int) []torznab.Query {
-	var queries []torznab.Query
-	if query, planned := idQuery(caps, media); planned {
-		queries = append(queries, query)
+	query, planned := textQuery(caps, media)
+	if !planned {
+		return nil
 	}
-	if query, planned := textQuery(caps, media); planned {
-		queries = append(queries, query)
-	}
-	for queryIndex := range queries {
-		queries[queryIndex].Categories = slices.Clone(categories)
-	}
-	return queries
+	query.Categories = slices.Clone(categories)
+	return []torznab.Query{query}
 }
 
-func idQuery(caps torznab.Caps, media MediaQuery) (torznab.Query, bool) {
-	if media.Series {
-		return seriesIDQuery(caps.Modes[tvSearchMode], media)
-	}
-	params := caps.Modes[movieSearchMode]
-	switch {
-	case media.TMDBID > 0 && slices.Contains(params, "tmdbid"):
-		return torznab.Query{Mode: movieSearchMode, TMDBID: media.TMDBID}, true
-	case media.IMDBID != "" && slices.Contains(params, "imdbid"):
-		return torznab.Query{Mode: movieSearchMode, IMDBID: media.IMDBID}, true
-	}
-	return torznab.Query{}, false
-}
-
-func seriesIDQuery(params []string, media MediaQuery) (torznab.Query, bool) {
-	if media.TVDBID <= 0 || !slices.Contains(params, "tvdbid") {
-		return torznab.Query{}, false
-	}
-	query := torznab.Query{Mode: tvSearchMode, TVDBID: media.TVDBID}
-	if media.Season > 0 && slices.Contains(params, "season") {
-		query.Season = media.Season
-		if media.Episode > 0 && slices.Contains(params, "ep") {
-			query.Episode = media.Episode
-		}
-	}
-	return query, true
-}
-
-// textQuery : q=<titre> <année> (film), q=<titre> S<ss>E<ee> ou S<ss> (série) ; le titre vient de Radarr/Sonarr, déjà
-// nettoyé, et repasse par le même filtre que le secours de Verify.
+// textQuery : q=<titre> <année> (film), q=<titre> S<ss>E<ee> ou S<ss> (série) ; le titre vient du nom de fichier
+// et repasse par le même filtre que le secours de Verify.
 func textQuery(caps torznab.Caps, media MediaQuery) (torznab.Query, bool) {
 	title := fallbackQueryText(media.Title)
 	if _, available := caps.Modes[textSearchMode]; !available || title == "" {

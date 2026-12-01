@@ -226,9 +226,6 @@ func (world *noWriteWorld) scan(t *testing.T) Result {
 		Registry: world.registry, Now: func() time.Time { return fixedNow },
 	}
 	result := world.runStage(t, StageScan, deps)
-	for _, name := range []string{"hard.mkv", "soft.mkv", "annex.mkv"} {
-		identifyFile(t, world.store, world.libraryPath(name), 603)
-	}
 	return result
 }
 

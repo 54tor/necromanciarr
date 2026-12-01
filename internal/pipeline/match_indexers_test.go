@@ -151,8 +151,8 @@ func (testCase *indexerMatchCase) addFile(path string, size int64, metadata stor
 	return file
 }
 
-func (testCase *indexerMatchCase) addMovie(path string, size int64, tmdbID int, title string) store.MediaFile {
-	return testCase.addFile(path, size, store.MediaMetadata{TMDBID: tmdbID, Title: title, Year: 2001})
+func (testCase *indexerMatchCase) addMovie(path string, size int64, title string) store.MediaFile {
+	return testCase.addFile(path, size, store.MediaMetadata{Title: title, Year: 2001})
 }
 
 func (testCase *indexerMatchCase) run() Result {
@@ -200,15 +200,15 @@ func infohashOfTorrent(t *testing.T, raw []byte) string {
 
 func TestMatch_searchesIndexersOnlyForUncoveredGroups(t *testing.T) {
 	testCase := newIndexerMatchCase(t)
-	testCase.addMovie("/srv/media/covered.mkv", 3*gibibyte, 603, "Covered")
-	testCase.addMovie("/srv/media/missing.mkv", 4*gibibyte, 604, "Missing")
+	testCase.addMovie("/srv/media/Covered/covered.mkv", 3*gibibyte, "Covered")
+	testCase.addMovie("/srv/media/Missing/missing.mkv", 4*gibibyte, "Missing")
 	testCase.provider.releases = []libraryprovider.Release{release("aa11", "tracker-p", 603, 3*gibibyte)}
 	indexer := testCase.addIndexer(indexerSameTracker, sealedTracker)
 
 	result := testCase.run()
 
-	if result.CandidatesCreated != 1 || len(indexer.queries) != 2 {
-		t.Fatalf("valeurObtenue %+v queries %+v, valeurAttendue the provider candidate and two searches", result, indexer.queries)
+	if result.CandidatesCreated != 1 || len(indexer.queries) != 1 {
+		t.Fatalf("valeurObtenue %+v queries %+v, valeurAttendue the provider candidate and one search", result, indexer.queries)
 	}
 	for _, query := range indexer.queries {
 		if query.TMDBID == 603 || strings.Contains(query.Text, "Covered") {
@@ -220,7 +220,7 @@ func TestMatch_searchesIndexersOnlyForUncoveredGroups(t *testing.T) {
 func TestMatch_dropsTorznabTorrentWithoutExactSize(t *testing.T) {
 	testCase := newIndexerMatchCase(t)
 	size := 4 * gibibyte
-	testCase.addMovie("/srv/media/missing.mkv", size, 604, "Missing")
+	testCase.addMovie("/srv/media/Missing/missing.mkv", size, "Missing")
 	indexer := testCase.addIndexer(indexerSameTracker, sealedTracker)
 	indexer.offer("near", size, indexerTorrent(t, "near", size+1))
 
@@ -231,23 +231,23 @@ func TestMatch_dropsTorznabTorrentWithoutExactSize(t *testing.T) {
 	}
 }
 
-func TestMatch_prefersIDQueryWhenCapsAllow(t *testing.T) {
+func TestMatch_searchesTheTextQueryWithTitleAndYear(t *testing.T) {
 	testCase := newIndexerMatchCase(t)
 	size := 4 * gibibyte
-	testCase.addMovie("/srv/media/missing.mkv", size, 604, "Missing")
+	testCase.addMovie("/srv/media/Missing/missing.mkv", size, "Missing")
 	indexer := testCase.addIndexer(indexerSameTracker, sealedTracker)
 	indexer.offer("win", size, indexerTorrent(t, "win", size))
 
 	testCase.run()
 
-	if len(indexer.queries) != 1 || indexer.queries[0].Mode != "movie" || indexer.queries[0].TMDBID != 604 || indexer.queries[0].Text != "" {
-		t.Fatalf("valeurObtenue %+v, valeurAttendue one t=movie&tmdbid=604 query", indexer.queries)
+	if len(indexer.queries) != 1 || indexer.queries[0].Mode != "search" || indexer.queries[0].Text != "Missing 2001" {
+		t.Fatalf("valeurObtenue %+v, valeurAttendue one q=Missing 2001 query", indexer.queries)
 	}
 }
 
 func TestMatch_textQueryForSeriesUsesSeasonEpisode(t *testing.T) {
 	testCase := newIndexerMatchCase(t)
-	testCase.addFile("/srv/media/show/e02.mkv", gibibyte, store.MediaMetadata{TVDBID: 81189, Title: "Show", Season: 1, Episode: 2})
+	testCase.addFile("/srv/media/show/e02.mkv", gibibyte, store.MediaMetadata{Title: "Show", Season: 1, Episode: 2})
 	indexer := testCase.addIndexer(indexerSameTracker, sealedTracker)
 	indexer.caps = torznab.Caps{Modes: map[string][]string{"search": {"q"}}}
 
@@ -261,7 +261,7 @@ func TestMatch_textQueryForSeriesUsesSeasonEpisode(t *testing.T) {
 func TestMatch_movieUpperSizeBound(t *testing.T) {
 	testCase := newIndexerMatchCase(t)
 	size := 4 * gibibyte
-	testCase.addMovie("/srv/media/missing.mkv", size, 604, "Missing")
+	testCase.addMovie("/srv/media/Missing/missing.mkv", size, "Missing")
 	indexer := testCase.addIndexer(indexerSameTracker, sealedTracker)
 	tooBig := size + size/100 + 64<<20 + 1
 	indexer.offer("too-big", tooBig, indexerTorrent(t, "big", size, tooBig-size))
@@ -276,7 +276,7 @@ func TestMatch_movieUpperSizeBound(t *testing.T) {
 func TestMatch_savesTorznabCandidateAtFetched(t *testing.T) {
 	testCase := newIndexerMatchCase(t)
 	size := 4 * gibibyte
-	local := testCase.addMovie("/srv/media/missing.mkv", size, 604, "Missing")
+	local := testCase.addMovie("/srv/media/Missing/missing.mkv", size, "Missing")
 	indexer := testCase.addIndexer(indexerSameTracker, sealedTracker)
 	served := indexerTorrent(t, "win", size, 1000)
 	indexer.offer("win", size+1000, served)
@@ -322,8 +322,8 @@ func TestMatch_savesTorznabCandidateAtFetched(t *testing.T) {
 func TestMatch_sameInfohashSameTrackerIsOneCandidate(t *testing.T) {
 	testCase := newIndexerMatchCase(t)
 	sizeOne, sizeTwo := 3*gibibyte, 4*gibibyte
-	testCase.addMovie("/srv/media/edition-one.mkv", sizeOne, 604, "Missing")
-	testCase.addMovie("/srv/media/edition-two.mkv", sizeTwo, 604, "Missing")
+	testCase.addMovie("/srv/media/edition-one.mkv", sizeOne, "Missing")
+	testCase.addMovie("/srv/media/edition-two.mkv", sizeTwo, "Missing")
 	served := indexerTorrent(t, "partial", sizeOne, 2*gibibyte)
 	first := testCase.addIndexer(indexerSameTracker, sealedTracker)
 	second := testCase.addIndexer(otherIndexer, sealedTracker)
@@ -341,8 +341,8 @@ func TestMatch_sameInfohashSameTrackerIsOneCandidate(t *testing.T) {
 func TestMatch_providerCandidateKeepsProviderSource(t *testing.T) {
 	testCase := newIndexerMatchCase(t)
 	sizeOne, sizeTwo := 3*gibibyte, 4*gibibyte
-	testCase.addMovie("/srv/media/edition-one.mkv", sizeOne, 604, "Missing")
-	testCase.addMovie("/srv/media/edition-two.mkv", sizeTwo, 604, "Missing")
+	testCase.addMovie("/srv/media/edition-one.mkv", sizeOne, "Missing")
+	testCase.addMovie("/srv/media/edition-two.mkv", sizeTwo, "Missing")
 	served := indexerTorrent(t, "partial", sizeOne, 2*gibibyte)
 	fromProvider := release(infohashOfTorrent(t, served), sealedTracker, 604, sizeOne, 2*gibibyte)
 	testCase.provider.releases = []libraryprovider.Release{fromProvider}
@@ -363,7 +363,7 @@ func TestMatch_providerCandidateKeepsProviderSource(t *testing.T) {
 func TestMatch_configCoveredTrackerHasNoSealedBlob(t *testing.T) {
 	testCase := newIndexerMatchCase(t)
 	size := 4 * gibibyte
-	testCase.addMovie("/srv/media/missing.mkv", size, 604, "Missing")
+	testCase.addMovie("/srv/media/Missing/missing.mkv", size, "Missing")
 	indexer := testCase.addIndexer(indexerSameTracker, coveredTrackerName)
 	indexer.offer("win", size, indexerTorrent(t, "win", size))
 
@@ -378,8 +378,8 @@ func TestMatch_configCoveredTrackerHasNoSealedBlob(t *testing.T) {
 func TestMatch_withoutSecretKeyCallsNoIndexer(t *testing.T) {
 	testCase := newIndexerMatchCase(t)
 	testCase.sealer = nil
-	testCase.addMovie("/srv/media/one.mkv", 3*gibibyte, 604, "One")
-	testCase.addMovie("/srv/media/two.mkv", 4*gibibyte, 605, "Two")
+	testCase.addMovie("/srv/media/One/one.mkv", 3*gibibyte, "One")
+	testCase.addMovie("/srv/media/Two/two.mkv", 4*gibibyte, "Two")
 	indexer := testCase.addIndexer(indexerSameTracker, sealedTracker)
 
 	result := testCase.run()
@@ -392,8 +392,8 @@ func TestMatch_withoutSecretKeyCallsNoIndexer(t *testing.T) {
 func TestMatch_budgetExhaustedIsNotFailure(t *testing.T) {
 	testCase := newIndexerMatchCase(t)
 	testCase.limits.MaxQueriesPerRun = 1
-	testCase.addMovie("/srv/media/missing.mkv", 4*gibibyte, 604, "Missing")
-	testCase.addMovie("/srv/media/other.mkv", 3*gibibyte, 605, "Other")
+	testCase.addMovie("/srv/media/Missing/missing.mkv", 4*gibibyte, "Missing")
+	testCase.addMovie("/srv/media/Other/other.mkv", 3*gibibyte, "Other")
 	testCase.addIndexer(indexerSameTracker, sealedTracker)
 
 	result := testCase.run()
@@ -406,7 +406,7 @@ func TestMatch_budgetExhaustedIsNotFailure(t *testing.T) {
 func TestMatch_skipsV2OnlyIndexerTorrent(t *testing.T) {
 	testCase := newIndexerMatchCase(t)
 	size := int64(5)
-	testCase.addMovie("/srv/media/missing.mkv", size, 604, "Missing")
+	testCase.addMovie("/srv/media/Missing/missing.mkv", size, "Missing")
 	indexer := testCase.addIndexer(indexerSameTracker, sealedTracker)
 	indexer.offer("v2", size, []byte("d4:infod6:lengthi5e12:meta versioni2e4:name5:b.mkv12:piece lengthi16384eee"))
 	indexer.offer("win", size, indexerTorrent(t, "win", size))
@@ -420,7 +420,7 @@ func TestMatch_skipsV2OnlyIndexerTorrent(t *testing.T) {
 
 func TestMatch_withoutIndexerReportsNoIndexers(t *testing.T) {
 	testCase := newIndexerMatchCase(t)
-	testCase.addMovie("/srv/media/missing.mkv", 4*gibibyte, 604, "Missing")
+	testCase.addMovie("/srv/media/Missing/missing.mkv", 4*gibibyte, "Missing")
 
 	result := testCase.run()
 
@@ -434,12 +434,12 @@ func indexerTVCaps() torznab.Caps {
 }
 
 // Le pack du fournisseur couvre E01 ; le même pack servi par un indexeur sans tracker ne prouve aucun fichier encore
-// découvert (E02) : écarté, pas de seconde copie ni de litige, et l'indexeur continue par la recherche texte.
+// découvert (E02) : écarté, pas de seconde copie ni de litige, et l'indexeur n'a plus que la recherche texte à faire.
 func TestMatch_indexerCopyOfAPackCoveringNoUncoveredFileIsDiscarded(t *testing.T) {
 	testCase := newIndexerMatchCase(t)
 	episodeOne, episodeTwo := gibibyte, 2*gibibyte
-	testCase.addFile("/srv/media/show/e01.mkv", episodeOne, store.MediaMetadata{TVDBID: 81189, Title: "Show", Season: 1, Episode: 1})
-	testCase.addFile("/srv/media/show/e02.mkv", episodeTwo, store.MediaMetadata{TVDBID: 81189, Title: "Show", Season: 1, Episode: 2})
+	testCase.addFile("/srv/media/show/e01.mkv", episodeOne, store.MediaMetadata{Title: "Show", Season: 1, Episode: 1})
+	testCase.addFile("/srv/media/show/e02.mkv", episodeTwo, store.MediaMetadata{Title: "Show", Season: 1, Episode: 2})
 	pack := indexerTorrent(t, "pack", episodeOne, 3*gibibyte)
 	fromProvider := release(infohashOfTorrent(t, pack), "tracker-p", 0, episodeOne, 3*gibibyte)
 	fromProvider.TVDBID = 81189
@@ -453,8 +453,8 @@ func TestMatch_indexerCopyOfAPackCoveringNoUncoveredFileIsDiscarded(t *testing.T
 	if candidates := testCase.candidates(); len(candidates) != 1 || candidates[0].Source != store.SourceProvider {
 		t.Fatalf("valeurObtenue %+v, valeurAttendue the provider candidate only", candidates)
 	}
-	if result.Reasons[ReasonTorznabNoExactSize] != 1 || len(indexer.queries) != 2 {
-		t.Fatalf("valeurObtenue %+v queries %+v, valeurAttendue the pack refused once and the text query sent", result, indexer.queries)
+	if result.Reasons[ReasonTorznabNoExactSize] != 1 || len(indexer.queries) != 1 {
+		t.Fatalf("valeurObtenue %+v queries %+v, valeurAttendue the pack refused once after the text query", result, indexer.queries)
 	}
 }
 
@@ -462,7 +462,7 @@ func TestMatch_indexerCopyOfAPackCoveringNoUncoveredFileIsDiscarded(t *testing.T
 func TestMatch_revivesAStaleIndexerCandidate(t *testing.T) {
 	testCase := newIndexerMatchCase(t)
 	size := 4 * gibibyte
-	local := testCase.addMovie("/srv/media/missing.mkv", size, 604, "Missing")
+	local := testCase.addMovie("/srv/media/Missing/missing.mkv", size, "Missing")
 	indexer := testCase.addIndexer(indexerSameTracker, sealedTracker)
 	indexer.offer("win", size, indexerTorrent(t, "win", size))
 	testCase.run()
@@ -477,5 +477,35 @@ func TestMatch_revivesAStaleIndexerCandidate(t *testing.T) {
 	if len(revived) != 1 || stale.State != store.CandidateStale || revived[0].ID != stale.ID || revived[0].State != store.CandidateFetched ||
 		revived[0].Generation != stale.Generation+1 || !revived[0].HasSealed || result.CandidatesUpdated != 1 {
 		t.Fatalf("valeurObtenue %+v (result %+v), valeurAttendue the same candidate fetched again at the next generation", revived, result)
+	}
+}
+
+func TestIndexerGroups_groupByFolderAndSeason(t *testing.T) {
+	files := []store.MediaFile{
+		{Path: "/home/u/media/Film (1999)/Film.mkv", Season: 0},
+		{Path: "/home/u/media/Serie/Serie.S01E02.mkv", Season: 1},
+		{Path: "/home/u/media/Serie/Serie.S01E01.mkv", Season: 1},
+		{Path: "/home/u/media/Serie/Serie.S02E01.mkv", Season: 2},
+	}
+
+	valeurObtenue := indexerGroups(files)
+
+	serieSaisonUn := valeurObtenue[indexerGroupKey{folder: "/home/u/media/Serie", season: 1}]
+	if len(valeurObtenue) != 3 || len(valeurObtenue[indexerGroupKey{folder: "/home/u/media/Film (1999)"}]) != 1 ||
+		len(valeurObtenue[indexerGroupKey{folder: "/home/u/media/Serie", season: 2}]) != 1 ||
+		len(serieSaisonUn) != 2 || serieSaisonUn[0].Path != "/home/u/media/Serie/Serie.S01E01.mkv" {
+		t.Fatalf("valeurObtenue %+v, valeurAttendue 3 groups: the film, season 1 (sorted by path) and season 2", valeurObtenue)
+	}
+}
+
+func TestSearchIndexers_skipsAGroupWithoutTitle(t *testing.T) {
+	testCase := newIndexerMatchCase(t)
+	testCase.addMovie("/home/u/media/Sans titre/inconnu.mkv", 4*gibibyte, "")
+	indexer := testCase.addIndexer(indexerSameTracker, sealedTracker)
+
+	result := testCase.run()
+
+	if indexer.requests() != 0 || len(result.Indexers) != 0 {
+		t.Fatalf("valeurObtenue requests %d report %+v, valeurAttendue no request and no quota counted", indexer.requests(), result.Indexers)
 	}
 }

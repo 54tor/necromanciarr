@@ -198,11 +198,11 @@ func (setup *searchSetup) chain(t *testing.T) *Chain {
 }
 
 func movieQuery(sizes ...int64) MediaQuery {
-	return MediaQuery{TMDBID: 603, IMDBID: "tt0133093", Title: searchTitle, Year: 1999, Sizes: sizes, Uncovered: sizes}
+	return MediaQuery{Title: searchTitle, Year: 1999, Sizes: sizes, Uncovered: sizes}
 }
 
 func seriesQuery(season, episode int, sizes ...int64) MediaQuery {
-	return MediaQuery{TVDBID: 81189, Title: "Show", Series: true, Season: season, Episode: episode, Sizes: sizes, Uncovered: sizes}
+	return MediaQuery{Title: "Show", Series: true, Season: season, Episode: episode, Sizes: sizes, Uncovered: sizes}
 }
 
 func runSearch(t *testing.T, chain *Chain, media MediaQuery) ([]Found, *Budget, error) {
@@ -228,36 +228,6 @@ func containsError(errs []error, target error) bool {
 	return slices.ContainsFunc(errs, func(candidateErr error) bool { return errors.Is(candidateErr, target) })
 }
 
-func TestSearch_prefersIDQueryWhenCapsAllow(t *testing.T) {
-	cases := []struct {
-		name          string
-		params        []string
-		expectedQuery torznab.Query
-	}{
-		{"tmdb", []string{"q", "imdbid", "tmdbid"}, torznab.Query{Mode: "movie", TMDBID: 603, Categories: movieCategories}},
-		{"imdb only", []string{"q", "imdbid"}, torznab.Query{Mode: "movie", IMDBID: "tt0133093", Categories: movieCategories}},
-	}
-	for _, testCase := range cases {
-		t.Run(testCase.name, func(t *testing.T) {
-			setup := newSearchSetup(t)
-			caps := movieCaps()
-			caps.Modes["movie"] = testCase.params
-			indexer := setup.add(indexerA, caps)
-			size := 4 * gibibyte
-			indexer.results = torznab.Results{Items: []torznab.Item{indexer.serve("win", size, sizedTorrent(t, "m", size))}}
-
-			found, _, err := runSearch(t, setup.chain(t), movieQuery(size))
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			if len(found) != 1 || len(indexer.queries) != 1 || !queryEqual(indexer.queries[0], testCase.expectedQuery) {
-				t.Fatalf("valeurObtenue found %d queries %+v, valeurAttendue one id query %+v and no text query", len(found), indexer.queries, testCase.expectedQuery)
-			}
-		})
-	}
-}
-
 func TestSearch_fallsBackToTextQueryWithoutIDParam(t *testing.T) {
 	setup := newSearchSetup(t)
 	caps := movieCaps()
@@ -275,31 +245,16 @@ func TestSearch_fallsBackToTextQueryWithoutIDParam(t *testing.T) {
 	}
 }
 
-func TestSearch_triesTheTextQueryWhenTheIDQueryIsNotUseful(t *testing.T) {
-	setup := newSearchSetup(t)
-	indexer := setup.add(indexerA, movieCaps())
-
-	_, _, err := runSearch(t, setup.chain(t), movieQuery(4*gibibyte))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if len(indexer.queries) != 2 || indexer.queries[0].Mode != "movie" || indexer.queries[1].Text != searchTitle+" 1999" {
-		t.Fatalf("valeurObtenue %+v, valeurAttendue the id query then the text query", indexer.queries)
-	}
-}
-
 func TestSearch_textQueryForSeriesUsesSeasonEpisode(t *testing.T) {
 	cases := []struct {
 		name            string
 		season, episode int
 		expectedText    string
-		expectedID      torznab.Query
 	}{
-		{"episode", 1, 2, "Show S01E02", torznab.Query{Mode: "tvsearch", TVDBID: 81189, Season: 1, Episode: 2, Categories: tvCategories}},
-		{"season pack", 1, 0, "Show S01", torznab.Query{Mode: "tvsearch", TVDBID: 81189, Season: 1, Categories: tvCategories}},
-		{"unknown season and episode", 0, 0, "Show", torznab.Query{Mode: "tvsearch", TVDBID: 81189, Categories: tvCategories}},
-		{"special", 0, 5, "Show", torznab.Query{Mode: "tvsearch", TVDBID: 81189, Categories: tvCategories}},
+		{"episode", 1, 2, "Show S01E02"},
+		{"season pack", 1, 0, "Show S01"},
+		{"unknown season and episode", 0, 0, "Show"},
+		{"special", 0, 5, "Show"},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -311,11 +266,32 @@ func TestSearch_textQueryForSeriesUsesSeasonEpisode(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if len(indexer.queries) != 2 || !queryEqual(indexer.queries[0], testCase.expectedID) {
-				t.Fatalf("valeurObtenue %+v, valeurAttendue id query %+v first", indexer.queries, testCase.expectedID)
+			if len(indexer.queries) != 1 {
+				t.Fatalf("valeurObtenue %+v, valeurAttendue one text query", indexer.queries)
 			}
-			if gotText := indexer.queries[1].Text; gotText != testCase.expectedText || strings.Contains(gotText, "S00") {
+			if gotText := indexer.queries[0].Text; gotText != testCase.expectedText || strings.Contains(gotText, "S00") {
 				t.Fatalf("valeurObtenue text %q, valeurAttendue %q (never S00)", gotText, testCase.expectedText)
+			}
+		})
+	}
+}
+
+func TestPlanQueries_plansOnlyATextQuery(t *testing.T) {
+	caps := torznab.Caps{Modes: map[string][]string{"search": {"q"}, "movie": {"q", "imdbid", "tmdbid"}, "tvsearch": {"q", "tvdbid", "season", "ep"}}}
+	cases := []struct {
+		name         string
+		media        MediaQuery
+		expectedText string
+	}{
+		{"film", MediaQuery{Title: "Titre", Year: 1999}, "Titre 1999"},
+		{"series season", MediaQuery{Title: "Titre", Series: true, Season: 2}, "Titre S02"},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			valeurObtenue := planQueries(caps, testCase.media, nil)
+
+			if len(valeurObtenue) != 1 || valeurObtenue[0].Mode != "search" || valeurObtenue[0].Text != testCase.expectedText {
+				t.Fatalf("valeurObtenue %+v, valeurAttendue one search query q=%s", valeurObtenue, testCase.expectedText)
 			}
 		})
 	}
@@ -329,9 +305,9 @@ func TestSearch_sendsOnlyCategoriesAdvertisedInCaps(t *testing.T) {
 		expectedCategories []int
 		expectedQueries    int
 	}{
-		{"configured intersect caps", []int{2040, 9999}, movieQuery(gibibyte), []int{2040}, 2},
-		{"movie categories of caps", nil, movieQuery(gibibyte), []int{2000, 2040}, 2},
-		{"tv categories of caps", nil, seriesQuery(1, 2, gibibyte), []int{5000, 5040}, 2},
+		{"configured intersect caps", []int{2040, 9999}, movieQuery(gibibyte), []int{2040}, 1},
+		{"movie categories of caps", nil, movieQuery(gibibyte), []int{2000, 2040}, 1},
+		{"tv categories of caps", nil, seriesQuery(1, 2, gibibyte), []int{5000, 5040}, 1},
 		{"nothing in caps", []int{9999}, movieQuery(gibibyte), nil, 0},
 	}
 	for _, testCase := range cases {
@@ -630,8 +606,8 @@ func TestSearch_provesExactSizeAgainstUncoveredFilesOnly(t *testing.T) {
 
 	found, _, err := runSearch(t, setup.chain(t), media)
 
-	if len(found) != 0 || !containsError(searchRefusals(t, err).Skipped, ErrNoExactSize) || len(indexer.queries) != 2 {
-		t.Fatalf("valeurObtenue found %d err %v queries %d, valeurAttendue the pack refused and the text query still sent", len(found), err, len(indexer.queries))
+	if len(found) != 0 || !containsError(searchRefusals(t, err).Skipped, ErrNoExactSize) || len(indexer.queries) != 1 {
+		t.Fatalf("valeurObtenue found %d err %v queries %d, valeurAttendue the pack refused after the text query", len(found), err, len(indexer.queries))
 	}
 }
 
@@ -714,8 +690,8 @@ func TestSearch_cachedCapsCostNoQuota(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if capsRequests.Load() != 1 || firstRun.Report()[indexerA].Queries != 3 || secondRun.Report()[indexerA].Queries != 2 {
-		t.Fatalf("valeurObtenue caps requests %d, queries %d then %d, valeurAttendue one caps request counted once (3 then 2)",
+	if capsRequests.Load() != 1 || firstRun.Report()[indexerA].Queries != 2 || secondRun.Report()[indexerA].Queries != 1 {
+		t.Fatalf("valeurObtenue caps requests %d, queries %d then %d, valeurAttendue one caps request counted once (2 then 1)",
 			capsRequests.Load(), firstRun.Report()[indexerA].Queries, secondRun.Report()[indexerA].Queries)
 	}
 }

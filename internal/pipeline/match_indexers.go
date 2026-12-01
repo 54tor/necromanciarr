@@ -18,13 +18,14 @@ import (
 	"necromanciarr/internal/torrentcheck"
 )
 
-// indexerGroupKey est un groupe cherché chez les indexeurs : un film (TMDB), ou une saison d'une série (TVDB + saison).
+// indexerGroupKey est un groupe cherché chez les indexeurs : un dossier, découpé par saison (0 pour un film).
 type indexerGroupKey struct {
-	tmdbID, tvdbID, season int
+	folder string
+	season int
 }
 
 func compareIndexerGroupKeys(left, right indexerGroupKey) int {
-	return cmp.Or(cmp.Compare(left.tmdbID, right.tmdbID), cmp.Compare(left.tvdbID, right.tvdbID), cmp.Compare(left.season, right.season))
+	return cmp.Or(cmp.Compare(left.folder, right.folder), cmp.Compare(left.season, right.season))
 }
 
 // coveredFiles rend les fichiers locaux qu'au moins une release du fournisseur couvre par un fichier de taille exacte.
@@ -57,7 +58,11 @@ func searchIndexers(ctx context.Context, deps Deps, result *Result, files []stor
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		found, _, err := deps.Sources.SearchCandidates(ctx, mediaQueryOf(deps, key, group, uncovered), budget)
+		query := mediaQueryOf(deps, key, group, uncovered)
+		if query.Title == "" {
+			continue
+		}
+		found, _, err := deps.Sources.SearchCandidates(ctx, query, budget)
 		stop, stopErr := recordSearchRefusals(result, err)
 		if stopErr != nil {
 			return stopErr
@@ -108,17 +113,13 @@ func recordSearchRefusals(result *Result, err error) (stop bool, stopErr error) 
 	}
 }
 
-// indexerGroups regroupe comme le fournisseur (TMDB, à défaut TVDB), une série étant découpée par saison ; les fichiers
-// d'un groupe sont triés par chemin pour que titre et année ne dépendent pas de l'ordre de lecture.
+// indexerGroups regroupe par dossier parent, une série étant découpée par saison ; les fichiers d'un groupe sont triés
+// par chemin pour que titre et année ne dépendent pas de l'ordre de lecture.
 func indexerGroups(files []store.MediaFile) map[indexerGroupKey][]store.MediaFile {
 	groups := map[indexerGroupKey][]store.MediaFile{}
-	for _, file := range files {
-		switch {
-		case file.TMDBID != 0:
-			key := indexerGroupKey{tmdbID: file.TMDBID}
-			groups[key] = append(groups[key], file)
-		case file.TVDBID != 0:
-			key := indexerGroupKey{tvdbID: file.TVDBID, season: file.Season}
+	for folder, folderFiles := range groupByFolder(files) {
+		for _, file := range folderFiles {
+			key := indexerGroupKey{folder: folder, season: file.Season}
 			groups[key] = append(groups[key], file)
 		}
 	}
@@ -128,11 +129,11 @@ func indexerGroups(files []store.MediaFile) map[indexerGroupKey][]store.MediaFil
 	return groups
 }
 
-// groupKeyOf identifie le groupe et l'état de ses fichiers sans candidat : l'empreinte des identifiants, de la saison et
-// des tailles encore à couvrir (triées). Une bibliothèque qui change donne une autre clé, donc une nouvelle recherche.
+// groupKeyOf identifie le groupe et l'état de ses fichiers sans candidat : l'empreinte du dossier, de la saison et des
+// tailles encore à couvrir (triées). Une bibliothèque qui change donne une autre clé, donc une nouvelle recherche.
 func groupKeyOf(key indexerGroupKey, uncovered []int64) string {
 	sizes := slices.Sorted(slices.Values(uncovered))
-	digest := sha256.Sum256([]byte(fmt.Sprintf("tmdb=%d;tvdb=%d;season=%d;sizes=%v", key.tmdbID, key.tvdbID, key.season, sizes)))
+	digest := sha256.Sum256([]byte(fmt.Sprintf("folder=%s;season=%d;sizes=%v", key.folder, key.season, sizes)))
 	return hex.EncodeToString(digest[:])
 }
 
@@ -147,10 +148,10 @@ func uncoveredSizes(group []store.MediaFile, covered map[int64]bool) []int64 {
 }
 
 // mediaQueryOf décrit le groupe aux indexeurs : l'épisode n'est donné que pour un fichier seul (sinon pack de saison),
-// le titre, l'année et l'IMDb viennent du premier fichier qui les porte.
+// le titre et l'année viennent du premier fichier (par chemin) qui les porte.
 func mediaQueryOf(deps Deps, key indexerGroupKey, group []store.MediaFile, uncovered []int64) sources.MediaQuery {
 	query := sources.MediaQuery{
-		TMDBID: key.tmdbID, TVDBID: key.tvdbID, Season: key.season, Series: key.tmdbID == 0,
+		Season: key.season, Series: key.season > 0,
 		Sizes: groupQuery(group).Sizes, Uncovered: uncovered, GroupKey: groupKeyOf(key, uncovered),
 		AnnounceConfigured: func(tracker string) bool {
 			return deps.Announces.Resolve(tracker, false).Source == sources.AnnounceConfig
@@ -161,7 +162,6 @@ func mediaQueryOf(deps Deps, key indexerGroupKey, group []store.MediaFile, uncov
 	}
 	for _, file := range group {
 		query.Title = cmp.Or(query.Title, file.Title)
-		query.IMDBID = cmp.Or(query.IMDBID, file.IMDBID)
 		query.Year = cmp.Or(query.Year, file.Year)
 	}
 	return query
@@ -179,7 +179,6 @@ func saveFoundCandidates(ctx context.Context, deps Deps, result *Result, found [
 			return nil
 		}
 		release, failure := foundRelease(kept)
-		release.TMDBID, release.TVDBID, release.IMDBID = group[0].TMDBID, group[0].TVDBID, group[0].IMDBID
 		matches := matcher.Candidates(release, group)
 		if failure != "" || !provesAnUncoveredFile(matches, covered) {
 			result.Skipped++

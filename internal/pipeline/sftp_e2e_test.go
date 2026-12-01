@@ -376,9 +376,6 @@ func (world *sftpWorld) scan(t *testing.T) (Result, error) {
 	if err != nil {
 		return result, err
 	}
-	for _, name := range []string{"hard.mkv", "soft.mkv", "annex.mkv"} {
-		identifyFile(t, world.store, sftpStored(sftpLibraryDir+"/"+name), 603)
-	}
 	return result, nil
 }
 

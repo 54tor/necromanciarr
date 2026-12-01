@@ -46,7 +46,7 @@ func TestMatch_indexerTitleCarryingThePasskeyNeverReachesTheDatabase(t *testing.
 	testCase := newIndexerMatchCase(t)
 	directory := storeInDir(t, testCase)
 	size := 4 * gibibyte
-	testCase.addMovie("/srv/media/missing.mkv", size, 604, "Missing")
+	testCase.addMovie("/srv/media/Missing/missing.mkv", size, "Missing")
 	indexer := testCase.addIndexer(indexerSameTracker, sealedTracker)
 	indexer.offer("win", size, indexerTorrent(t, "Movie.Root", size))
 	indexer.results.Items[0].Title = "Release " + fallbackPasskey
@@ -65,7 +65,7 @@ func TestMatch_indexerTitleCarryingThePasskeyNeverReachesTheDatabase(t *testing.
 func TestMatch_indexerTorrentNamedAfterThePasskeyIsRefused(t *testing.T) {
 	testCase := newIndexerMatchCase(t)
 	size := 4 * gibibyte
-	testCase.addMovie("/srv/media/missing.mkv", size, 604, "Missing")
+	testCase.addMovie("/srv/media/Missing/missing.mkv", size, "Missing")
 	indexer := testCase.addIndexer(indexerSameTracker, sealedTracker)
 	indexer.offer("win", size, indexerTorrent(t, "Movie "+fallbackPasskey, size))
 
@@ -80,7 +80,7 @@ func TestMatch_indexerTitleCutInsideThePasskeyLeavesNoPrefixInTheDatabase(t *tes
 	testCase := newIndexerMatchCase(t)
 	directory := storeInDir(t, testCase)
 	size := 4 * gibibyte
-	testCase.addMovie("/srv/media/missing.mkv", size, 604, "Missing")
+	testCase.addMovie("/srv/media/Missing/missing.mkv", size, "Missing")
 	indexer := testCase.addIndexer(indexerSameTracker, sealedTracker)
 	indexer.offer("win", size, indexerTorrent(t, "Movie.Root", size))
 	indexer.results.Items[0].Title = strings.Repeat("x", 244) + " " + fallbackPasskey

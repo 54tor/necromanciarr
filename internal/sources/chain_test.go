@@ -99,7 +99,7 @@ func TestChain_queriesProviderBeforeIndexers(t *testing.T) {
 	if _, err := chain.FetchTorrent(ctx, Release{Infohash: "a"}, chain.NewBudget()); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := chain.SearchCandidates(ctx, MediaQuery{TMDBID: 1}, chain.NewBudget()); err != nil {
+	if _, _, err := chain.SearchCandidates(ctx, MediaQuery{Title: "Titre"}, chain.NewBudget()); err != nil {
 		t.Fatal(err)
 	}
 

@@ -41,22 +41,27 @@ func cacheRow(t *testing.T, usage *store.Store, indexer ID, query torznab.Query,
 
 func TestCache_successFor6HoursEmptyFor24Hours(t *testing.T) {
 	setup, indexer := cachedSetup(t)
-	idQuery := torznab.Query{Mode: "movie", TMDBID: 603, Categories: movieCategories}
-	textQuery := torznab.Query{Mode: "search", Text: searchTitle + " 1999", Categories: movieCategories}
+	successQuery := torznab.Query{Mode: "search", Text: searchTitle + " 1999", Categories: movieCategories}
+	emptyQuery := torznab.Query{Mode: "search", Text: "Vide 1999", Categories: movieCategories}
 	indexer.respond = func(query torznab.Query) torznab.Results {
-		if query.Mode == "movie" {
+		if query.Text == successQuery.Text {
 			return torznab.Results{Items: []torznab.Item{{GUID: "sha256:x", Size: 1, InfoHash: cachedInfohash}}}
 		}
 		return torznab.Results{}
 	}
-	if _, _, err := runSearch(t, setup.chain(t), movieQuery(4*gibibyte)); err != nil {
-		t.Fatal(err)
+	emptyMedia := movieQuery(4 * gibibyte)
+	emptyMedia.Title = "Vide"
+	chain := setup.chain(t)
+	for _, media := range []MediaQuery{movieQuery(4 * gibibyte), emptyMedia} {
+		if _, _, err := runSearch(t, chain, media); err != nil {
+			t.Fatal(err)
+		}
 	}
 
-	_, liveSuccess, _ := cacheRow(t, setup.usage, indexerA, idQuery, budgetNow.Add(6*time.Hour-time.Second))
-	_, expiredSuccess, _ := cacheRow(t, setup.usage, indexerA, idQuery, budgetNow.Add(6*time.Hour+time.Minute))
-	_, liveEmpty, empty := cacheRow(t, setup.usage, indexerA, textQuery, budgetNow.Add(24*time.Hour-time.Second))
-	_, expiredEmpty, _ := cacheRow(t, setup.usage, indexerA, textQuery, budgetNow.Add(24*time.Hour+time.Minute))
+	_, liveSuccess, _ := cacheRow(t, setup.usage, indexerA, successQuery, budgetNow.Add(6*time.Hour-time.Second))
+	_, expiredSuccess, _ := cacheRow(t, setup.usage, indexerA, successQuery, budgetNow.Add(6*time.Hour+time.Minute))
+	_, liveEmpty, empty := cacheRow(t, setup.usage, indexerA, emptyQuery, budgetNow.Add(24*time.Hour-time.Second))
+	_, expiredEmpty, _ := cacheRow(t, setup.usage, indexerA, emptyQuery, budgetNow.Add(24*time.Hour+time.Minute))
 	if !liveSuccess || expiredSuccess || !liveEmpty || !empty || expiredEmpty {
 		t.Fatalf("valeurObtenue success %t/%t empty %t/%t flag %t, valeurAttendue true/false true/false true", liveSuccess, expiredSuccess, liveEmpty, expiredEmpty, empty)
 	}
@@ -67,7 +72,7 @@ func TestCache_neverStoresDownloadURL(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Content-Type", "application/rss+xml; charset=utf-8")
 		if request.URL.Query().Get("t") == "caps" {
-			_, _ = writer.Write([]byte(`<caps><searching><movie-search available="yes" supportedParams="q,tmdbid"/></searching></caps>`))
+			_, _ = writer.Write([]byte(`<caps><searching><search available="yes"/><movie-search available="yes" supportedParams="q,tmdbid"/></searching></caps>`))
 			return
 		}
 		link := "http://" + request.Host + "/dl/" + passkey + "/release.torrent?apikey=fake-api-key"
@@ -93,7 +98,7 @@ func TestCache_neverStoresDownloadURL(t *testing.T) {
 	_, _, _ = chain.SearchCandidates(context.Background(), movieQuery(4*gibibyte), chain.NewBudget())
 
 	var rows []string
-	for _, query := range []torznab.Query{{Mode: "movie", TMDBID: 603}, {Mode: "search", Text: searchTitle + " 1999"}} {
+	for _, query := range []torznab.Query{{Mode: "search", Text: searchTitle + " 1999"}} {
 		if items, found, _ := cacheRow(t, usage, indexerA, query, time.Now()); found {
 			rows = append(rows, string(items))
 		}
@@ -118,7 +123,7 @@ func TestCache_errorsNotCached(t *testing.T) {
 		t.Fatal("valeurObtenue no refusal, valeurAttendue the search error reported")
 	}
 
-	_, found, _ := cacheRow(t, setup.usage, indexerA, torznab.Query{Mode: "movie", TMDBID: 603, Categories: movieCategories}, budgetNow)
+	_, found, _ := cacheRow(t, setup.usage, indexerA, torznab.Query{Mode: "search", Text: searchTitle + " 1999", Categories: movieCategories}, budgetNow)
 	indexer.searchErr = nil
 	_, _, _ = runSearch(t, chain, movieQuery(4*gibibyte))
 
@@ -159,12 +164,12 @@ func TestCache_hitCostsNoQuotaAndNoWait(t *testing.T) {
 	_, budget, err := runSearch(t, chain, movieQuery(4*gibibyte))
 
 	usedAfter, _ := setup.usage.CountIndexerUsage(context.Background(), string(indexerA), KindQuery, budgetNow.Add(-48*time.Hour))
-	if err != nil || usedAfter != usedBefore || len(setup.clock.sleeps) != sleepsBefore || len(indexer.queries) != 2 {
+	if err != nil || usedAfter != usedBefore || len(setup.clock.sleeps) != sleepsBefore || len(indexer.queries) != 1 {
 		t.Fatalf("valeurObtenue rows %d->%d sleeps %d->%d queries %d err %v, valeurAttendue the second run served from the cache",
 			usedBefore, usedAfter, sleepsBefore, len(setup.clock.sleeps), len(indexer.queries), err)
 	}
-	if report := budget.Report()[indexerA]; report.CacheHits != 2 || report.Queries != 0 {
-		t.Fatalf("valeurObtenue %+v, valeurAttendue two cache hits and no query", report)
+	if report := budget.Report()[indexerA]; report.CacheHits != 1 || report.Queries != 0 {
+		t.Fatalf("valeurObtenue %+v, valeurAttendue one cache hit and no query", report)
 	}
 }
 
@@ -188,7 +193,7 @@ func TestCache_hitWithAnUnknownCandidateSearchesAgainAndReplacesTheRow(t *testin
 	setup, indexer := cachedSetup(t)
 	size := 4 * gibibyte
 	indexer.respond = func(query torznab.Query) torznab.Results {
-		if query.Mode == "movie" {
+		if query.Mode == "search" {
 			return torznab.Results{Items: []torznab.Item{{GUID: "sha256:decoy", Size: size, InfoHash: cachedInfohash}}}
 		}
 		return torznab.Results{}
@@ -201,8 +206,8 @@ func TestCache_hitWithAnUnknownCandidateSearchesAgainAndReplacesTheRow(t *testin
 
 	_, _, err := runSearch(t, chain, movieQuery(size))
 
-	idQuery := torznab.Query{Mode: "movie", TMDBID: 603, Categories: movieCategories}
-	_, stillLive, _ := cacheRow(t, setup.usage, indexerA, idQuery, setup.clock.Now().Add(5*time.Hour+30*time.Minute))
+	textQuery := torznab.Query{Mode: "search", Text: searchTitle + " 1999", Categories: movieCategories}
+	_, stillLive, _ := cacheRow(t, setup.usage, indexerA, textQuery, setup.clock.Now().Add(5*time.Hour+30*time.Minute))
 	_ = err // l'écart de taille du leurre est un refus attendu
 	if len(indexer.queries) != queriesBefore+1 || !stillLive {
 		t.Fatalf("valeurObtenue queries %d->%d row live at +10h30 %t, valeurAttendue one new search whose answer replaced the row", queriesBefore, len(indexer.queries), stillLive)
@@ -213,7 +218,7 @@ func TestCache_hitWithOnlyKnownInfohashesSpendsNothing(t *testing.T) {
 	setup, indexer := cachedSetup(t)
 	size := 4 * gibibyte
 	indexer.respond = func(query torznab.Query) torznab.Results {
-		if query.Mode == "movie" {
+		if query.Mode == "search" {
 			return torznab.Results{Items: []torznab.Item{{GUID: "sha256:known", Size: size, InfoHash: cachedInfohash}}}
 		}
 		return torznab.Results{}
@@ -263,7 +268,7 @@ func TestCache_truncatesAHostileAnswerSafely(t *testing.T) {
 
 	_, _, err := runSearch(t, setup.chain(t), movieQuery(4*gibibyte))
 
-	items, found, _ := cacheRow(t, setup.usage, indexerA, torznab.Query{Mode: "movie", TMDBID: 603, Categories: movieCategories}, budgetNow)
+	items, found, _ := cacheRow(t, setup.usage, indexerA, torznab.Query{Mode: "search", Text: searchTitle + " 1999", Categories: movieCategories}, budgetNow)
 	var decoded []json.RawMessage
 	if err != nil || !found || len(items) > store.IndexerCacheMaxItemsBytes || json.Unmarshal(items, &decoded) != nil || len(decoded) == 0 || len(decoded) > maxCachedItems {
 		t.Fatalf("valeurObtenue found %t %d bytes %d items err %v, valeurAttendue a bounded valid row", found, len(items), len(decoded), err)

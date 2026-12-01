@@ -9,13 +9,13 @@ import (
 	"necromanciarr/internal/torznab"
 )
 
-// Run 1 : le groupe 604 est cherché jusqu'au bout, le budget s'arrête au texte du groupe 605. Run 2 : seul 605 est repris.
+// Run 1 : le dossier Missing est cherché, le budget s'arrête avant le dossier Other. Run 2 : seul Other est repris.
 func TestMatch_resumesAfterBudgetExhausted(t *testing.T) {
 	testCase := newIndexerMatchCase(t)
-	testCase.limits.MaxQueriesPerRun = 3
+	testCase.limits.MaxQueriesPerRun = 2
 	size := 4 * gibibyte
-	testCase.addMovie("/srv/media/missing.mkv", size, 604, "Missing")
-	testCase.addMovie("/srv/media/other.mkv", 3*gibibyte, 605, "Other")
+	testCase.addMovie("/srv/media/Missing/missing.mkv", size, "Missing")
+	testCase.addMovie("/srv/media/Other/other.mkv", 3*gibibyte, "Other")
 	indexer := testCase.addIndexer(indexerSameTracker, sealedTracker)
 	indexer.offer("win", size, indexerTorrent(t, "win", size))
 	first := testCase.run()
@@ -25,7 +25,7 @@ func TestMatch_resumesAfterBudgetExhausted(t *testing.T) {
 
 	resumed := indexer.queries[queriesAfterFirst:]
 	for _, query := range resumed {
-		if query.TMDBID == 604 || strings.Contains(query.Text, "Missing") {
+		if strings.Contains(query.Text, "Missing") {
 			t.Fatalf("valeurObtenue query %+v on run 2, valeurAttendue the searched group skipped", query)
 		}
 	}
@@ -33,15 +33,15 @@ func TestMatch_resumesAfterBudgetExhausted(t *testing.T) {
 		!slices.ContainsFunc(resumed, func(query torznab.Query) bool { return strings.Contains(query.Text, "Other") }) {
 		t.Fatalf("valeurObtenue first %+v second %+v resumed %+v, valeurAttendue the interrupted group searched to the end on run 2", first.Reasons, second.Reasons, resumed)
 	}
-	if hits := second.Indexers[string(indexerSameTracker)].CacheHits; hits != 1 {
-		t.Fatalf("valeurObtenue %d cache hits, valeurAttendue the id query of the resumed group served by the cache", hits)
+	if hits := second.Indexers[string(indexerSameTracker)].CacheHits; hits != 0 {
+		t.Fatalf("valeurObtenue %d cache hits, valeurAttendue none: the interrupted group had sent nothing before the budget stopped", hits)
 	}
 }
 
 func TestMatch_neverRedownloadsKnownInfohash(t *testing.T) {
 	testCase := newIndexerMatchCase(t)
 	size := 4 * gibibyte
-	testCase.addMovie("/srv/media/missing.mkv", size, 604, "Missing")
+	testCase.addMovie("/srv/media/Missing/missing.mkv", size, "Missing")
 	indexer := testCase.addIndexer(indexerSameTracker, sealedTracker)
 	raw := indexerTorrent(t, "win", size)
 	indexer.offer("win", size, raw)
@@ -68,7 +68,7 @@ func TestMatch_neverRedownloadsKnownInfohash(t *testing.T) {
 func TestMatch_staleIndexerCandidateIsDownloadedAgain(t *testing.T) {
 	testCase := newIndexerMatchCase(t)
 	size := 4 * gibibyte
-	file := testCase.addMovie("/srv/media/missing.mkv", size, 604, "Missing")
+	file := testCase.addMovie("/srv/media/Missing/missing.mkv", size, "Missing")
 	indexer := testCase.addIndexer(indexerSameTracker, sealedTracker)
 	raw := indexerTorrent(t, "win", size)
 	indexer.offer("win", size, raw)
@@ -86,8 +86,8 @@ func TestMatch_staleIndexerCandidateIsDownloadedAgain(t *testing.T) {
 	}
 }
 
-func TestGroupKey_changesWithTheGroupAndItsUncoveredSizes(t *testing.T) {
-	movie := indexerGroupKey{tmdbID: 604}
+func TestGroupKeyOf_changesWhenSizesChange(t *testing.T) {
+	movie := indexerGroupKey{folder: "/home/u/media/Film (1999)"}
 	base := groupKeyOf(movie, []int64{5, 9})
 
 	if groupKeyOf(movie, []int64{9, 5}) != base {
@@ -96,9 +96,9 @@ func TestGroupKey_changesWithTheGroupAndItsUncoveredSizes(t *testing.T) {
 	for name, other := range map[string]string{
 		"another size":   groupKeyOf(movie, []int64{5, 10}),
 		"fewer files":    groupKeyOf(movie, []int64{5}),
-		"another movie":  groupKeyOf(indexerGroupKey{tmdbID: 605}, []int64{5, 9}),
-		"series season":  groupKeyOf(indexerGroupKey{tvdbID: 604, season: 1}, []int64{5, 9}),
-		"another season": groupKeyOf(indexerGroupKey{tvdbID: 604, season: 2}, []int64{5, 9}),
+		"another folder": groupKeyOf(indexerGroupKey{folder: "/home/u/media/Autre (2000)"}, []int64{5, 9}),
+		"series season":  groupKeyOf(indexerGroupKey{folder: movie.folder, season: 1}, []int64{5, 9}),
+		"another season": groupKeyOf(indexerGroupKey{folder: movie.folder, season: 2}, []int64{5, 9}),
 	} {
 		if other == base {
 			t.Fatalf("valeurObtenue the same key for %s, valeurAttendue a new key so the library is searched again", name)

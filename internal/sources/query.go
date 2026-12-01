@@ -22,10 +22,9 @@ type Fetched struct {
 
 // MediaQuery décrit un média de la bibliothèque à chercher chez les indexeurs.
 type MediaQuery struct {
-	TMDBID, TVDBID int
-	IMDBID, Title  string
-	Year           int
-	Season         int
+	Title  string
+	Year   int
+	Season int
 	// Episode vaut 0 pour un groupe de plusieurs fichiers (pack de saison) ; Season et Episode à 0 : inconnus.
 	Episode int
 	// Series distingue une série (Sonarr, t=tvsearch) d'un film (Radarr, t=movie).
