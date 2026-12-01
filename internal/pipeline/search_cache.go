@@ -42,16 +42,16 @@ func ProviderIdentityOf(libraryAPI, token string) string {
 }
 
 // searchCacheKeyVersion s'incrémente quand la forme de la clé ou des réponses mises en cache change.
-const searchCacheKeyVersion = 2
+const searchCacheKeyVersion = 3
 
-// providerSearchKey est l'encodage canonique de la clé : la requête entière, le fournisseur par son empreinte.
+// providerSearchKey est l'encodage canonique de la clé : la requête entière (une taille), le fournisseur par son empreinte.
 type providerSearchKey struct {
 	Version  int                   `json:"version"`
 	Provider string                `json:"provider"`
 	Query    libraryprovider.Query `json:"query"`
 }
 
-// searchCacheKey rend l'empreinte de la requête ; groupQuery a déjà trié et dédoublonné les tailles.
+// searchCacheKey rend l'empreinte de la requête d'une taille de fichier.
 func searchCacheKey(providerIdentity string, query libraryprovider.Query) string {
 	encoded, _ := json.Marshal(providerSearchKey{Version: searchCacheKeyVersion, Provider: providerIdentity, Query: query})
 	digest := sha256.Sum256(encoded)

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path"
 	"slices"
 	"time"
 
@@ -28,17 +29,26 @@ func compareIndexerGroupKeys(left, right indexerGroupKey) int {
 	return cmp.Or(cmp.Compare(left.folder, right.folder), cmp.Compare(left.season, right.season))
 }
 
-// coveredFiles rend les fichiers locaux qu'au moins une release du fournisseur couvre par un fichier de taille exacte.
-func coveredFiles(pending map[candidateKey]*pendingCandidate) map[int64]bool {
-	covered := map[int64]bool{}
-	for _, accumulated := range pending {
-		for _, match := range matcher.Candidates(accumulated.release, slices.Collect(maps.Values(accumulated.local))) {
-			for _, local := range match.LocalFiles {
-				covered[local.ID] = true
-			}
+// groupByFolder regroupe les fichiers par dossier parent du chemin stocké (local ou sftp://, séparateur /).
+func groupByFolder(files []store.MediaFile) map[string][]store.MediaFile {
+	groups := map[string][]store.MediaFile{}
+	for _, file := range files {
+		folder := path.Dir(file.Path)
+		groups[folder] = append(groups[folder], file)
+	}
+	return groups
+}
+
+// groupQuery demande les releases ayant une des tailles exactes des fichiers ; le client découpe les tailles.
+func groupQuery(files []store.MediaFile) libraryprovider.Query {
+	sizes := make([]int64, 0, len(files))
+	for _, file := range files {
+		if file.Size > 0 {
+			sizes = append(sizes, file.Size)
 		}
 	}
-	return covered
+	slices.Sort(sizes)
+	return libraryprovider.Query{Sizes: slices.Compact(sizes)}
 }
 
 // searchIndexers cherche chez les indexeurs chaque groupe dont un fichier n'a aucun candidat de taille exacte après le

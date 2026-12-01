@@ -424,7 +424,7 @@ func TestMatch_withoutIndexerReportsNoIndexers(t *testing.T) {
 
 	result := testCase.run()
 
-	if result.Indexers != nil || len(result.Reasons) != 0 {
+	if result.Indexers != nil || len(result.Reasons) != 1 || result.Reasons[ReasonNoExactSize] != 1 {
 		t.Fatalf("valeurObtenue %+v, valeurAttendue the provider-only result", result)
 	}
 }

@@ -60,9 +60,9 @@ func TestMatchReportsOneSnapshotPerGroupWithTheTotal(t *testing.T) {
 	}
 
 	valeurAttendue := []progress.Snapshot{
-		{Done: 0, Total: 2, Current: "media"},
-		{Done: 1, Total: 2, Processed: 1, Current: "other"},
-		{Done: 2, Total: 2, Processed: 2},
+		{Done: 0, Total: 2, Current: "a.mkv"},
+		{Done: 1, Total: 2, Processed: 1, Skipped: 1, Current: "b.mkv"},
+		{Done: 2, Total: 2, Processed: 2, Skipped: 2},
 	}
 	if !slices.Equal(snapshots, valeurAttendue) {
 		t.Fatalf("valeurObtenue %+v, valeurAttendue %+v", snapshots, valeurAttendue)
@@ -82,8 +82,8 @@ func TestMatchReportsFailedSearchesInTheCounters(t *testing.T) {
 	}
 
 	valeurAttendue := []progress.Snapshot{
-		{Done: 0, Total: 2, Current: "media"},
-		{Done: 1, Total: 2, Processed: 1, Current: "shows"},
+		{Done: 0, Total: 2, Current: "a.mkv"},
+		{Done: 1, Total: 2, Processed: 1, Current: "s01e01.mkv"},
 		{Done: 2, Total: 2, Processed: 1, Failed: 1},
 	}
 	if !slices.Equal(snapshots, valeurAttendue) || result.Failed != 1 {

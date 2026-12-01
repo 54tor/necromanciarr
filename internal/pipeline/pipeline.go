@@ -68,6 +68,9 @@ type Store interface {
 	ListCandidateFiles(ctx context.Context, candidateID int64) ([]store.CandidateFile, error)
 	SaveCandidate(ctx context.Context, candidate store.Candidate, files []store.CandidateFile, now time.Time) (int64, store.SaveOutcome, error)
 	RegroupCandidates(ctx context.Context) error
+	SaveFileSearch(ctx context.Context, search store.FileSearch) error
+	ListValidFileSearches(ctx context.Context, provider string) (map[int64]store.FileSearchState, error)
+	ClearFileSearches(ctx context.Context) error
 	SetCandidateState(ctx context.Context, candidateID int64, state store.CandidateState, now time.Time) error
 	SaveCandidateTorrent(ctx context.Context, candidateID int64, raw []byte, now time.Time) error
 	SaveCandidateFetched(ctx context.Context, candidateID int64, source string, sanitized, sealed []byte, now time.Time) error

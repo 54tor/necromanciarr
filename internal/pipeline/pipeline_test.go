@@ -155,9 +155,9 @@ func TestMatchStage_createsCandidatesForExactSizeOnly(t *testing.T) {
 	if len(byHash) != 1 || byHash[hashA].State != store.CandidateMatched || gotResult.CandidatesCreated != 1 {
 		t.Fatalf("gotValue %+v / %+v", byHash, gotResult)
 	}
-	expectedSizes := []int64{100, 300}
-	if len(provider.queries) != 1 || provider.queries[0].TMDBID != 0 || provider.queries[0].TVDBID != 0 || !slices.Equal(provider.queries[0].Sizes, expectedSizes) {
-		t.Fatalf("gotValue queries %+v, expectedValue one size-only query with sizes %v", provider.queries, expectedSizes)
+	expectedSizes := [][]int64{{100}, {300}}
+	if !slices.EqualFunc(querySizes(provider), expectedSizes, slices.Equal[[]int64]) || provider.queries[0].TMDBID != 0 || provider.queries[0].TVDBID != 0 {
+		t.Fatalf("gotValue queries %+v, expectedValue one size-only query per size %v", provider.queries, expectedSizes)
 	}
 	files, err := mediaStore.ListCandidateFiles(context.Background(), byHash[hashA].ID)
 	if err != nil {
@@ -181,7 +181,7 @@ func TestMatchStage_appliesLocalSizeFilterWhenProviderIgnoresSize(t *testing.T) 
 	}
 
 	byHash := candidatesByHash(t, mediaStore)
-	if _, kept := byHash[hashA]; !kept || len(byHash) != 1 || gotResult.Reasons[ReasonNoExactSize] != 2 {
+	if _, kept := byHash[hashA]; !kept || len(byHash) != 1 || gotResult.Reasons[ReasonNoExactSize] != 0 {
 		t.Fatalf("gotValue %+v / %+v", byHash, gotResult)
 	}
 }
@@ -229,7 +229,7 @@ func TestMatchStage_isIdempotentAndMarksStaleCandidates(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	secondResult, err := Run(ctx, StageMatch, deps)
+	secondResult, err := Run(WithFreshSearch(ctx), StageMatch, deps)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -326,8 +326,11 @@ func TestRun_stopsTheStageWhenTheLockIsStolen(t *testing.T) {
 	if !errors.Is(err, ErrLockLost) {
 		t.Fatalf("gotValue %v, expectedValue ErrLockLost", err)
 	}
-	if gotCount := len(candidatesByHash(t, mediaStore)); gotCount != 0 {
-		t.Fatalf("gotValue %d candidates written after losing the lock, expectedValue 0", gotCount)
+	if gotCount := len(candidatesByHash(t, mediaStore)); gotCount > 1 {
+		t.Fatalf("gotValue %d candidates, expectedValue at most the one saved before losing the lock", gotCount)
+	}
+	if _, noted := searchStatesByPath(t, mediaStore, "")["/home/u/other/b.mkv"]; noted {
+		t.Fatal("gotValue a state for the file searched while the lock was lost, expectedValue none")
 	}
 	if err := mediaStore.AcquireRunLock(context.Background(), "probe", "scan", fixedNow, fixedNow.Add(time.Minute)); !errors.Is(err, store.ErrRunLocked) {
 		t.Fatalf("gotValue %v, expectedValue the thief's lock left in place", err)
@@ -355,7 +358,7 @@ func TestRun_tinyLockTTLDoesNotPanic(t *testing.T) {
 	}
 }
 
-// packUnderTwoIDs prépare un pack trouvé par deux dossiers : media et shows.
+// packUnderTwoIDs prépare un pack trouvé par deux fichiers, dans media et shows.
 func packUnderTwoIDs(t *testing.T, mediaStore *store.Store) libraryprovider.Release {
 	t.Helper()
 	addMediaFile(t, mediaStore, "/home/u/media/film.mkv", 100, 1)
@@ -406,7 +409,7 @@ func TestMatchStage_savesAReleaseFoundByTwoGroupsOnceAndKeepsItsVerification(t *
 		t.Fatal(err)
 	}
 
-	secondResult, err := Run(ctx, StageMatch, deps)
+	secondResult, err := Run(WithFreshSearch(ctx), StageMatch, deps)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -446,14 +449,14 @@ func TestMatchStage_rerunAfterAStopCompletesWithoutResettingVerifiedCandidates(t
 	}
 
 	stoppedAgain := &fakeProvider{honourSizes: true, releases: []libraryprovider.Release{pack}, failOnCall: 2, failure: rateLimited}
-	stoppedResult, _ := Run(ctx, StageMatch, matchDeps(mediaStore, stoppedAgain))
+	stoppedResult, _ := Run(WithFreshSearch(ctx), StageMatch, matchDeps(mediaStore, stoppedAgain))
 	idempotentResult, err := Run(ctx, StageMatch, complete)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	gotState := candidatesByHash(t, mediaStore)[hashA].State
-	if stoppedResult.Reasons[ReasonUpdateDeferred] != 1 || idempotentResult.CandidatesUnchanged != 1 || gotState != store.CandidateVerified {
+	if stoppedResult.CandidatesUnchanged != 1 || idempotentResult.CandidatesUnchanged != 1 || gotState != store.CandidateVerified {
 		t.Fatalf("gotValue stopped %+v rerun %+v state %s", stoppedResult, idempotentResult, gotState)
 	}
 }
@@ -488,14 +491,14 @@ func TestMatchStage_rateLimitedRunStillSavesGrownAssociations(t *testing.T) {
 	mediaStore := openTestStore(t)
 	pack := packUnderTwoIDs(t, mediaStore)
 	addMediaFile(t, mediaStore, "/home/u/zzz/other.mkv", 300, 2)
-	// Dossiers triés : media, shows, zzz.
+	// Fichiers triés par chemin : media/film (100), shows/episode (200), zzz/other (300).
 	firstStop := &fakeProvider{honourSizes: true, releases: []libraryprovider.Release{pack}, failOnCall: 2, failure: &libraryprovider.RateLimitedError{}}
 	if _, err := Run(ctx, StageMatch, matchDeps(mediaStore, firstStop)); err == nil {
 		t.Fatal("expectedValue the first run to stop")
 	}
 	assertCandidateFileCount(t, mediaStore, hashA, 1)
 
-	laterStop := &fakeProvider{honourSizes: true, releases: []libraryprovider.Release{pack}, failOnCall: 3, failure: &libraryprovider.RateLimitedError{}}
+	laterStop := &fakeProvider{honourSizes: true, releases: []libraryprovider.Release{pack}, failOnCall: 2, failure: &libraryprovider.RateLimitedError{}}
 	gotResult, err := Run(ctx, StageMatch, matchDeps(mediaStore, laterStop))
 
 	var resumable *ResumableError

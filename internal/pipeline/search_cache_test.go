@@ -30,6 +30,14 @@ func runCachedMatch(t *testing.T, ctx context.Context, deps Deps) Result {
 	return result
 }
 
+// forgetFileStates efface les états de recherche pour que l'exécution suivante consulte le cache.
+func forgetFileStates(t *testing.T, mediaStore *store.Store) {
+	t.Helper()
+	if err := mediaStore.ClearFileSearches(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func assertProviderCalls(t *testing.T, provider *fakeProvider, valeurAttendue int) {
 	t.Helper()
 	if valeurObtenue := len(provider.queries); valeurObtenue != valeurAttendue {
@@ -44,6 +52,7 @@ func TestMatchServesARepeatedGroupFromTheCache(t *testing.T) {
 	deps := cachedMatchDeps(mediaStore, provider, fixedNow)
 
 	runCachedMatch(t, context.Background(), deps)
+	forgetFileStates(t, mediaStore)
 	second := runCachedMatch(t, context.Background(), deps)
 
 	assertProviderCalls(t, provider, 1)
@@ -100,6 +109,7 @@ func TestMatchCachesAnEmptyAnswer(t *testing.T) {
 	deps := cachedMatchDeps(mediaStore, provider, fixedNow)
 
 	runCachedMatch(t, context.Background(), deps)
+	forgetFileStates(t, mediaStore)
 	second := runCachedMatch(t, context.Background(), deps)
 
 	assertProviderCalls(t, provider, 1)
@@ -148,6 +158,7 @@ func TestMatchWithoutProviderIdentityDoesNotCache(t *testing.T) {
 	deps.ProviderIdentity = ""
 
 	runCachedMatch(t, context.Background(), deps)
+	forgetFileStates(t, mediaStore)
 	runCachedMatch(t, context.Background(), deps)
 
 	assertProviderCalls(t, provider, 2)
@@ -161,6 +172,7 @@ func TestMatchFreshSearchBypassesTheReadButRewritesTheCache(t *testing.T) {
 
 	runCachedMatch(t, context.Background(), cachedMatchDeps(mediaStore, provider, fixedNow))
 	fresh := runCachedMatch(t, WithFreshSearch(context.Background()), cachedMatchDeps(mediaStore, provider, fixedNow.Add(6*day)))
+	forgetFileStates(t, mediaStore)
 	afterFirstExpiry := runCachedMatch(t, context.Background(), cachedMatchDeps(mediaStore, provider, fixedNow.Add(8*day)))
 
 	assertProviderCalls(t, provider, 2)
@@ -176,6 +188,7 @@ func TestMatchStillSucceedsWhenTheAnswerIsTooLargeToCache(t *testing.T) {
 	deps := cachedMatchDeps(mediaStore, provider, fixedNow)
 
 	first := runCachedMatch(t, context.Background(), deps)
+	forgetFileStates(t, mediaStore)
 	runCachedMatch(t, context.Background(), deps)
 
 	assertProviderCalls(t, provider, 2)
@@ -199,11 +212,12 @@ func TestMatchProgressLabelsACachedGroup(t *testing.T) {
 	addMediaFile(t, mediaStore, "/home/u/media/a.mkv", 100, 1)
 	deps := cachedMatchDeps(mediaStore, &fakeProvider{}, fixedNow)
 	runCachedMatch(t, context.Background(), deps)
+	forgetFileStates(t, mediaStore)
 	var snapshots []progress.Snapshot
 
 	runCachedMatch(t, contextWithRecorder(&snapshots), deps)
 
-	valeurAttendue := "media (cache)"
+	valeurAttendue := "a.mkv (cache)"
 	for _, snapshot := range snapshots {
 		if snapshot.Current == valeurAttendue {
 			return
@@ -230,6 +244,7 @@ func TestMatchSearchesTheProviderWhenTheCacheCannotBeRead(t *testing.T) {
 	deps := cachedMatchDeps(unreadableCacheStore{Store: mediaStore}, provider, fixedNow)
 
 	runCachedMatch(t, context.Background(), deps)
+	forgetFileStates(t, mediaStore)
 	second := runCachedMatch(t, context.Background(), deps)
 
 	assertProviderCalls(t, provider, 2)
@@ -282,6 +297,7 @@ func TestMatchRefreshWithAnOversizedAnswerDropsTheStaleCachedAnswer(t *testing.T
 	runCachedMatch(t, context.Background(), deps)
 	provider.releases = []libraryprovider.Release{oversizedRelease()}
 	runCachedMatch(t, WithFreshSearch(context.Background()), deps)
+	forgetFileStates(t, mediaStore)
 	third := runCachedMatch(t, context.Background(), deps)
 
 	assertProviderCalls(t, provider, 3)
@@ -308,6 +324,7 @@ func TestMatchRefreshWhoseCacheWriteFailsDropsTheStaleCachedAnswer(t *testing.T)
 
 	runCachedMatch(t, context.Background(), cachedMatchDeps(mediaStore, provider, fixedNow))
 	refreshed := runCachedMatch(t, WithFreshSearch(context.Background()), cachedMatchDeps(unwritableCacheStore{Store: mediaStore}, provider, fixedNow))
+	forgetFileStates(t, mediaStore)
 	third := runCachedMatch(t, context.Background(), cachedMatchDeps(mediaStore, provider, fixedNow))
 
 	assertProviderCalls(t, provider, 3)
@@ -337,7 +354,7 @@ func TestMatchDoesNotCacheAnAnswerReceivedAfterTheLockIsLost(t *testing.T) {
 		t.Fatalf("valeurObtenue %v, valeurAttendue ErrLockLost", err)
 	}
 
-	queryKey := searchCacheKey(cacheProviderIdentity, libraryprovider.Query{TMDBID: 1, Sizes: []int64{100}})
+	queryKey := searchCacheKey(cacheProviderIdentity, libraryprovider.Query{Sizes: []int64{100}})
 	_, valeurObtenue, err := mediaStore.GetProviderSearchCache(context.Background(), queryKey, fixedNow)
 	if err != nil || valeurObtenue {
 		t.Fatalf("valeurObtenue found %t (%v), valeurAttendue no cached answer", valeurObtenue, err)
