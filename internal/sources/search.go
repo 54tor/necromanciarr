@@ -36,7 +36,7 @@ func (chain *Chain) SetSearchCategories(categories map[ID][]int) {
 }
 
 // SearchCandidates cherche chez les indexeurs, dans l'ordre de la chaîne, des .torrent pour un groupe de fichiers
-// locaux : chez chaque indexeur, la recherche par identifiant (si ses capacités l'annoncent) puis par texte, arrêt au
+// locaux : chez chaque indexeur, la recherche par texte, arrêt au
 // premier .torrent retenu ; l'indexeur suivant n'est sollicité que tant qu'une taille de Uncovered reste sans
 // .torrent. Un résultat n'est téléchargé que si sa taille annoncée passe le filtre local, et n'est retenu que si un de
 // ses fichiers a exactement la taille d'un fichier local. Chaque requête passe par Call. Sans clé de scellement,
@@ -78,8 +78,8 @@ type candidateSearch struct {
 	budget    *Budget
 	media     MediaQuery
 	uncovered map[int64]bool
-	// tried : indexeur et GUID des éléments déjà téléchargés pour ce groupe ; la recherche texte rend souvent les mêmes que celle par
-	// identifiant, les retélécharger brûlerait le quota.
+	// tried : indexeur et GUID des éléments déjà téléchargés pour ce groupe ; au sein du groupe, un même élément n'est pas
+	// retéléchargé, ce qui brûlerait le quota.
 	tried     map[string]bool
 	downloads int
 	found     []Found
