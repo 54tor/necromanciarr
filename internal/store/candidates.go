@@ -142,10 +142,14 @@ WHERE candidate_files.media_size IS NOT NULL AND (media_files.id IS NULL OR medi
 	OR media_files.mtime != candidate_files.media_mtime)`
 
 // MarkChangedCandidatesStale passe à stale (voir markStale) tout candidat dont un fichier local associé a disparu ou
-// changé depuis l'association ; renvoie le nombre de lignes touchées.
+// changé depuis l'association, et oublie une seule fois l'état de recherche de ses fichiers pour que Match les cherche
+// de nouveau ; renvoie le nombre de lignes touchées.
 func (openedStore *Store) MarkChangedCandidatesStale(ctx context.Context, now time.Time) (int, error) {
 	var marked int
 	err := openedStore.inTransaction(ctx, func(transaction *sql.Tx) error {
+		if err := forgetSearchesOfNewlyStale(ctx, transaction); err != nil {
+			return err
+		}
 		var err error
 		marked, err = markStale(ctx, transaction, changedCandidates, now)
 		return err
@@ -154,6 +158,16 @@ func (openedStore *Store) MarkChangedCandidatesStale(ctx context.Context, now ti
 		return 0, fmt.Errorf("mark changed candidates stale: %w", err)
 	}
 	return marked, nil
+}
+
+// forgetSearchesOfNewlyStale efface l'état de recherche des fichiers des candidats que changedCandidates va périmer ;
+// un candidat déjà stale est exclu, son fichier n'est donc pas recherché à chaque exécution.
+func forgetSearchesOfNewlyStale(ctx context.Context, transaction *sql.Tx) error {
+	_, err := transaction.ExecContext(ctx, `DELETE FROM file_searches WHERE media_file_id IN (
+SELECT candidate_files.media_file_id FROM candidate_files
+JOIN torrent_candidates ON torrent_candidates.id = candidate_files.candidate_id
+WHERE torrent_candidates.state != ? AND candidate_files.candidate_id IN (`+changedCandidates+`))`, string(CandidateStale))
+	return err
 }
 
 // markStale périme chaque candidat choisi par selection dans la transaction : vérification et association prouvée

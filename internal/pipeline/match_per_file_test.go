@@ -67,12 +67,15 @@ func TestMatchSkipsFilesWithAValidNotFoundState(t *testing.T) {
 	mediaStore := openTestStore(t)
 	addMediaFile(t, mediaStore, "/home/bob/media/a.mkv", 100, 0)
 	provider := &fakeProvider{}
-	deps := cachedMatchDeps(mediaStore, provider, fixedNow)
+	deps := matchDeps(mediaStore, provider)
 
 	runCachedMatch(t, context.Background(), deps)
-	runCachedMatch(t, context.Background(), deps)
+	second := runCachedMatch(t, context.Background(), deps)
 
 	assertQuerySizes(t, provider, [][]int64{{100}})
+	if valeurObtenue := second.CachedSearches; valeurObtenue != 0 {
+		t.Fatalf("valeurObtenue %d cached searches, valeurAttendue 0: the stored state alone skips the file", valeurObtenue)
+	}
 }
 
 func TestMatchSearchesAgainAfterTheFileSizeChanged(t *testing.T) {
@@ -185,11 +188,108 @@ func TestMatchRateLimitStopsTheStageWithoutNotingTheCurrentFile(t *testing.T) {
 	_, err := Run(context.Background(), StageMatch, cachedMatchDeps(mediaStore, provider, fixedNow))
 
 	var resumable *ResumableError
-	if !errors.As(err, &resumable) || !errors.Is(err, libraryprovider.ErrUnavailable) {
+	if !errors.As(err, &resumable) || !errors.Is(err, libraryprovider.ErrUnavailable) || resumable.RetryAfter != time.Second {
 		t.Fatalf("valeurObtenue %v, valeurAttendue a resumable provider-unavailable error", err)
 	}
 	valeurAttendue := map[string]store.FileSearchState{"/home/bob/media/a.mkv": store.FileSearchNotFound}
 	if valeurObtenue := searchStatesByPath(t, mediaStore, cacheProviderIdentity); !maps.Equal(valeurObtenue, valeurAttendue) {
 		t.Fatalf("valeurObtenue %v, valeurAttendue %v", valeurObtenue, valeurAttendue)
+	}
+}
+
+func associatedFileIDs(t *testing.T, mediaStore *store.Store, infohash string) []int64 {
+	t.Helper()
+	files, err := mediaStore.ListCandidateFiles(context.Background(), candidatesByHash(t, mediaStore)[infohash].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mediaFileIDs []int64
+	for _, file := range files {
+		if file.MediaFileID != 0 {
+			mediaFileIDs = append(mediaFileIDs, file.MediaFileID)
+		}
+	}
+	slices.Sort(mediaFileIDs)
+	return mediaFileIDs
+}
+
+func fileIDsOf(t *testing.T, mediaStore *store.Store, paths ...string) []int64 {
+	t.Helper()
+	byPath := mediaFilesByPath(t, mediaStore)
+	mediaFileIDs := make([]int64, 0, len(paths))
+	for _, path := range paths {
+		mediaFileIDs = append(mediaFileIDs, byPath[path].ID)
+	}
+	slices.Sort(mediaFileIDs)
+	return mediaFileIDs
+}
+
+func TestMatchKeepsTheAssociationFoundInAnEarlierRunWhenAnotherFileIsSearched(t *testing.T) {
+	for name, paths := range map[string][2]string{
+		"small file searched first": {"/home/bob/a/small.mkv", "/home/bob/z/large.mkv"},
+		"large file searched first": {"/home/bob/z/small.mkv", "/home/bob/a/large.mkv"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			mediaStore := openTestStore(t)
+			addMediaFile(t, mediaStore, paths[0], 100, 0)
+			addMediaFile(t, mediaStore, paths[1], 200, 0)
+			pack := release(hashA, "t1", 0, 100, 200)
+			stopping := &fakeProvider{honourSizes: true, releases: []libraryprovider.Release{pack}, failOnCall: 2, failure: &libraryprovider.RateLimitedError{}}
+			if _, err := Run(context.Background(), StageMatch, matchDeps(mediaStore, stopping)); err == nil {
+				t.Fatal("valeurObtenue a complete first run, valeurAttendue a stop after the first file")
+			}
+			resumed := &fakeProvider{honourSizes: true, releases: []libraryprovider.Release{pack}}
+
+			runCachedMatch(t, context.Background(), matchDeps(mediaStore, resumed))
+
+			valeurAttendue := fileIDsOf(t, mediaStore, paths[0], paths[1])
+			if valeurObtenue := associatedFileIDs(t, mediaStore, hashA); len(resumed.queries) != 1 || !slices.Equal(valeurObtenue, valeurAttendue) {
+				t.Fatalf("valeurObtenue %d queries, associations %v, valeurAttendue 1 query and %v", len(resumed.queries), valeurObtenue, valeurAttendue)
+			}
+		})
+	}
+}
+
+func TestMatchDropsTheStoredAssociationOfAFileWhoseSizeChanged(t *testing.T) {
+	mediaStore := openTestStore(t)
+	addMediaFile(t, mediaStore, "/home/bob/media/kept.mkv", 100, 0)
+	addMediaFile(t, mediaStore, "/home/bob/media/changed.mkv", 200, 0)
+	provider := &fakeProvider{honourSizes: true, releases: []libraryprovider.Release{release(hashA, "t1", 0, 100, 200)}}
+	deps := matchDeps(mediaStore, provider)
+	runCachedMatch(t, context.Background(), deps)
+	addMediaFile(t, mediaStore, "/home/bob/media/changed.mkv", 250, 0)
+
+	runCachedMatch(t, context.Background(), deps)
+	queriesAfterResearch := len(provider.queries)
+	runCachedMatch(t, context.Background(), deps)
+
+	valeurAttendue := fileIDsOf(t, mediaStore, "/home/bob/media/kept.mkv")
+	valeurObtenue := associatedFileIDs(t, mediaStore, hashA)
+	if !slices.Equal(valeurObtenue, valeurAttendue) || candidatesByHash(t, mediaStore)[hashA].State != store.CandidateMatched {
+		t.Fatalf("valeurObtenue associations %v state %s, valeurAttendue %v and matched", valeurObtenue, candidatesByHash(t, mediaStore)[hashA].State, valeurAttendue)
+	}
+	if extraQueries := len(provider.queries) - queriesAfterResearch; extraQueries != 0 {
+		t.Fatalf("valeurObtenue %d queries on the third run, valeurAttendue 0", extraQueries)
+	}
+}
+
+func TestMatchSearchesAFileOfANewlyStaleCandidateOnlyOnce(t *testing.T) {
+	mediaStore := openTestStore(t)
+	addMediaFile(t, mediaStore, "/home/bob/media/a.mkv", 100, 0)
+	provider := &fakeProvider{honourSizes: true, releases: []libraryprovider.Release{release(hashA, "t1", 0, 100)}}
+	deps := matchDeps(mediaStore, provider)
+	runCachedMatch(t, context.Background(), deps)
+	touched := store.MediaFile{Path: "/home/bob/media/a.mkv", Size: 100, ModTime: fixedNow.Add(time.Second)}
+	if err := mediaStore.UpsertMediaFile(context.Background(), touched); err != nil {
+		t.Fatal(err)
+	}
+	provider.releases = []libraryprovider.Release{release(hashB, "t1", 0, 100)}
+
+	runCachedMatch(t, context.Background(), deps)
+	runCachedMatch(t, context.Background(), deps)
+
+	assertQuerySizes(t, provider, [][]int64{{100}, {100}})
+	if valeurObtenue := candidatesByHash(t, mediaStore)[hashA].State; valeurObtenue != store.CandidateStale {
+		t.Fatalf("valeurObtenue %s, valeurAttendue the vanished release left stale", valeurObtenue)
 	}
 }

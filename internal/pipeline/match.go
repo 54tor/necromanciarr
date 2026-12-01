@@ -21,8 +21,6 @@ const (
 	ReasonNoExactSize   = "no_exact_size"
 	ReasonSearchFailed  = "search_failed"
 	ReasonStaleDetected = "stale_candidate"
-	// ReasonUpdateDeferred n'est plus compté depuis la recherche par fichier ; gardé pour les rapports déjà enregistrés.
-	ReasonUpdateDeferred = "update_deferred_incomplete_run"
 	// ReasonTorznabNoExactSize compte chaque .torrent d'indexeur dont aucun fichier n'a la taille exacte d'un fichier
 	// local du groupe : il est écarté, jamais enregistré.
 	ReasonTorznabNoExactSize = "torznab_no_exact_size"
@@ -35,12 +33,13 @@ type candidateKey struct {
 
 // matchRun porte une exécution de Match : candidats connus, résultat de chaque enregistrement et état des fichiers.
 type matchRun struct {
-	deps     Deps
-	result   *Result
-	known    map[candidateKey]int64
-	outcomes map[candidateKey]store.SaveOutcome
-	states   map[int64]store.FileSearchState
-	now      time.Time
+	deps      Deps
+	result    *Result
+	known     map[candidateKey]int64
+	outcomes  map[candidateKey]store.SaveOutcome
+	states    map[int64]store.FileSearchState
+	filesByID map[int64]store.MediaFile
+	now       time.Time
 }
 
 // runMatch périme chaque candidat dont un fichier a changé, puis cherche chez le fournisseur les fichiers sans état
@@ -59,11 +58,11 @@ func runMatch(ctx context.Context, deps Deps) (Result, error) {
 	if err != nil {
 		return result, err
 	}
-	run, revive, err := newMatchRun(ctx, deps, &result, files, now)
+	run, err := newMatchRun(ctx, deps, &result, files, now)
 	if err != nil {
 		return result, err
 	}
-	searchErr := run.searchAllSizes(ctx, filesToSearch(files, run.states, revive))
+	searchErr := run.searchAllSizes(ctx, filesToSearch(files, run.states))
 	if lockLost(ctx) {
 		// Un autre processus tient le verrou : plus aucune écriture.
 		return result, searchErr
@@ -75,26 +74,25 @@ func runMatch(ctx context.Context, deps Deps) (Result, error) {
 	return result, errors.Join(searchErr, indexerErr, regroup(ctx, deps))
 }
 
-// newMatchRun lit les candidats et les états de recherche ; revive donne les fichiers found d'un candidat périmé
-// qu'une nouvelle recherche peut réassocier.
-func newMatchRun(ctx context.Context, deps Deps, result *Result, files []store.MediaFile, now time.Time) (*matchRun, map[int64]bool, error) {
+// newMatchRun lit les candidats et les états de recherche valides.
+func newMatchRun(ctx context.Context, deps Deps, result *Result, files []store.MediaFile, now time.Time) (*matchRun, error) {
 	states, err := fileStates(ctx, deps)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	candidates, err := deps.Store.ListCandidatesByState(ctx)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	revive, err := filesOfStaleCandidates(ctx, deps, candidates, files)
-	if err != nil {
-		return nil, nil, err
+	filesByID := map[int64]store.MediaFile{}
+	for _, file := range files {
+		filesByID[file.ID] = file
 	}
 	run := &matchRun{
 		deps: deps, result: result, known: candidateKeysOf(candidates), outcomes: map[candidateKey]store.SaveOutcome{},
-		states: states, now: now,
+		states: states, filesByID: filesByID, now: now,
 	}
-	return run, revive, nil
+	return run, nil
 }
 
 // fileStates rend les états valides pour le fournisseur ; une recherche fraîche les efface d'abord.
@@ -125,42 +123,14 @@ func candidateKeysOf(candidates []store.Candidate) map[candidateKey]int64 {
 	return known
 }
 
-// filesOfStaleCandidates rend les fichiers associés à un candidat périmé et de la même taille qu'à l'association :
-// seule une nouvelle recherche réassocie le candidat (fichier touché sans changer de taille).
-func filesOfStaleCandidates(ctx context.Context, deps Deps, candidates []store.Candidate, files []store.MediaFile) (map[int64]bool, error) {
-	sizeByFile := map[int64]int64{}
-	for _, file := range files {
-		sizeByFile[file.ID] = file.Size
-	}
-	revive := map[int64]bool{}
-	for _, candidate := range candidates {
-		if candidate.State != store.CandidateStale {
-			continue
-		}
-		associations, err := deps.Store.ListCandidateFiles(ctx, candidate.ID)
-		if err != nil {
-			return nil, err
-		}
-		for _, association := range associations {
-			sameSizeAsAssociated := association.MediaFileID != 0 && sizeByFile[association.MediaFileID] == association.MediaSize
-			if sameSizeAsAssociated {
-				revive[association.MediaFileID] = true
-			}
-		}
-	}
-	return revive, nil
-}
-
-// filesToSearch rend, triés par chemin et regroupés par taille, les fichiers de taille connue sans état valide ; un
-// fichier found d'un candidat périmé (revive) est recherché.
-func filesToSearch(files []store.MediaFile, states map[int64]store.FileSearchState, revive map[int64]bool) [][]store.MediaFile {
+// filesToSearch rend, triés par chemin et regroupés par taille, les fichiers de taille connue sans état valide.
+func filesToSearch(files []store.MediaFile, states map[int64]store.FileSearchState) [][]store.MediaFile {
 	sortedFiles := slices.SortedFunc(slices.Values(files), func(left, right store.MediaFile) int { return cmp.Compare(left.Path, right.Path) })
 	var sizeGroups [][]store.MediaFile
 	groupIndexBySize := map[int64]int{}
 	for _, file := range sortedFiles {
-		state, hasState := states[file.ID]
-		mustRevive := state == store.FileSearchFound && revive[file.ID]
-		if file.Size <= 0 || (hasState && !mustRevive) {
+		_, hasState := states[file.ID]
+		if file.Size <= 0 || hasState {
 			continue
 		}
 		groupIndex, sizeSeen := groupIndexBySize[file.Size]
@@ -283,7 +253,7 @@ func (run *matchRun) saveReleaseForFiles(ctx context.Context, release librarypro
 		if err != nil {
 			return err
 		}
-		files = mergeAssociations(release, stored, files)
+		files = mergeAssociations(release, run.currentAssociations(stored), files)
 	}
 	if lockLost(ctx) {
 		return nil
@@ -299,6 +269,19 @@ func (run *matchRun) saveReleaseForFiles(ctx context.Context, release librarypro
 	run.known[key] = candidateID
 	run.countOutcome(key, outcome)
 	return nil
+}
+
+// currentAssociations garde les associations enregistrées dont le fichier local n'a changé ni de taille ni de date.
+func (run *matchRun) currentAssociations(stored []store.CandidateFile) []store.CandidateFile {
+	var current []store.CandidateFile
+	for _, association := range stored {
+		local, exists := run.filesByID[association.MediaFileID]
+		unchanged := exists && local.Size == association.MediaSize && local.ModTime.Equal(association.MediaModTime)
+		if unchanged {
+			current = append(current, association)
+		}
+	}
+	return current
 }
 
 type associationKey struct {
