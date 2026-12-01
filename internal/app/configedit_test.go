@@ -352,7 +352,10 @@ func TestSetSetting_sealsASecretSettingAndHidesIt(t *testing.T) {
 	}
 
 	settings, _ := fixture.store.Settings(ctx)
-	view, _ := fixture.service.ConfigView(ctx)
+	view, err := fixture.service.ConfigView(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
 	prowlarr := view.Settings["prowlarr"]
 	if strings.Contains(string(settings["prowlarr"]), prowlarrSecret) || prowlarr.Value != nil || !prowlarr.Secret || !prowlarr.Set {
 		t.Fatalf("valeurObtenue %q and %+v, valeurAttendue a sealed row and a hidden, set value", settings["prowlarr"], prowlarr)
@@ -817,11 +820,14 @@ func TestCommitConfigRefusedWriteDoesNotRequestReload(t *testing.T) {
 	})
 	ctx := context.Background()
 
-	err := fixture.service.SetSetting(ctx, "linkType", json.RawMessage(`"not-a-link-type"`))
+	refusal := fixture.service.SetSetting(ctx, "linkType", json.RawMessage(`"not-a-link-type"`))
 
-	view, _ := fixture.service.ConfigView(ctx)
-	if err == nil || reloadRequests != 0 || view.ReloadPending {
-		t.Fatalf("valeurObtenue err %v requests %d pending %v, valeurAttendue an error, 0 and false", err, reloadRequests, view.ReloadPending)
+	view, err := fixture.service.ConfigView(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if refusal == nil || reloadRequests != 0 || view.ReloadPending {
+		t.Fatalf("valeurObtenue err %v requests %d pending %v, valeurAttendue an error, 0 and false", refusal, reloadRequests, view.ReloadPending)
 	}
 }
 
