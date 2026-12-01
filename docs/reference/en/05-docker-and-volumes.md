@@ -98,7 +98,7 @@ docker compose exec -T necromanciarr necromanciarr config set crossSeedApiKey --
 docker compose restart necromanciarr
 ```
 
-These writes go through the CLI: they do not reload a `serve` that is already running, hence the `restart`. Saved from the Configuration page, they reload without restarting the container.
+These writes go through the CLI: they do not reload a `serve` that is already running, hence the `restart`. Saved from the Configuration page, they reload without restarting the container. A `listen` changed from the interface does not follow the container's port publishing, and `healthcheck` probes the stored `listen`: when the reopening fails, the old port is still served while the probe targets the new one, and the container turns `unhealthy`.
 
 `cross-seed-key.json` holds the JSON string `"dummy-api-key"`. `NECROMANCIARR_SECRET_KEY` (which seals `libraryApi`, `libraryToken` and `crossSeedApiKey`) goes in `/data/.env`; the provider token is entered in the `libraryToken` setting (`LIBRARY_PROVIDER_TOKEN` remains possible). The port is only published on the host's loopback: remote access goes through a reverse proxy (see [Behind an HTTPS proxy](#behind-an-https-proxy)) or a tunnel.
 

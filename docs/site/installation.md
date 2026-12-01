@@ -23,7 +23,7 @@ docker compose up -d
 docker compose logs necromanciarr                           # le jeton d'accès s'affiche ici, une seule fois
 ```
 
-Ouvrir `http://127.0.0.1:8787` : le premier écran demande le jeton, puis un identifiant et un mot de passe qui créent le compte. Le jeton est ensuite refusé ; l'assistant de configuration prend la suite (voir [Configuration](/configuration#premier-demarrage)). Chaque enregistrement recharge le service sans redémarrer le conteneur (coupure de 1 à 2 s).
+Ouvrir `http://127.0.0.1:8787` : le premier écran demande le jeton, puis un identifiant et un mot de passe qui créent le compte. Le jeton est ensuite refusé ; l'assistant de configuration prend la suite (voir [Configuration](/configuration#premier-demarrage)). Chaque enregistrement recharge le service sans redémarrer le conteneur (coupure de quelques secondes).
 
 | Élément | Valeur |
 | --- | --- |
