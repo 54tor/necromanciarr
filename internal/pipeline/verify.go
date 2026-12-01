@@ -66,14 +66,20 @@ func runVerify(ctx context.Context, deps Deps) (Result, error) {
 	for _, mediaFile := range mediaFiles {
 		run.mediaByID[mediaFile.ID] = mediaFile
 	}
+	run.candidateCount = len(candidates)
 	var stageErr error
-	for _, candidate := range candidates {
+	for candidateIndex, candidate := range candidates {
 		if stageErr = ctx.Err(); stageErr != nil {
 			break
 		}
+		run.candidateIndex = candidateIndex
+		reportProgress(ctx, &result, candidateIndex, run.candidateCount, shortInfohash(candidate.Infohash))
 		if stageErr = run.verify(ctx, candidate); stageErr != nil {
 			break
 		}
+	}
+	if stageErr == nil {
+		reportProgress(ctx, &result, run.candidateCount, run.candidateCount, "")
 	}
 	if lockLost(ctx) {
 		return result, stageErr
@@ -90,6 +96,8 @@ type candidateRun struct {
 	mediaByID map[int64]store.MediaFile
 	// budget borne les requêtes aux indexeurs pendant cette exécution ; le fournisseur ne le consulte pas.
 	budget *sources.Budget
+	// candidateIndex et candidateCount situent le candidat en cours dans la progression publiée.
+	candidateIndex, candidateCount int
 }
 
 func (run candidateRun) verify(ctx context.Context, candidate store.Candidate) error {

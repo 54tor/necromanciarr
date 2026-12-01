@@ -429,3 +429,14 @@ func reportProgress(ctx context.Context, result *Result, done, total int, curren
 		Done: done, Total: total, Processed: result.Processed, Skipped: result.Skipped, Failed: result.Failed, Current: current,
 	})
 }
+
+// shortInfohashLength : assez pour distinguer les torrents à l'écran, sans nom de release.
+const shortInfohashLength = 12
+
+// shortInfohash est l'élément en cours publié par Verify, Link et Seed.
+func shortInfohash(infohash string) string {
+	if len(infohash) <= shortInfohashLength {
+		return infohash
+	}
+	return infohash[:shortInfohashLength]
+}

@@ -73,10 +73,12 @@ func runSeed(ctx context.Context, deps Deps) (Result, error) {
 		return result, err
 	}
 	run := seedRun{deps: deps, result: &result, discovered: &[]string{}}
-	for _, proposal := range work.proposals {
+	proposalCount := len(work.proposals)
+	for proposalIndex, proposal := range work.proposals {
 		if err := ctx.Err(); err != nil {
 			return result, err
 		}
+		reportProgress(ctx, &result, proposalIndex, proposalCount, work.label(proposal))
 		candidate, reason := work.eligibility(proposal)
 		progress := work.progress[proposal.ID]
 		if reason == "" && progress.Step != store.StepLinked {
@@ -91,6 +93,7 @@ func runSeed(ctx context.Context, deps Deps) (Result, error) {
 			return result, run.redact(err)
 		}
 	}
+	reportProgress(ctx, &result, proposalCount, proposalCount, "")
 	return result, nil
 }
 

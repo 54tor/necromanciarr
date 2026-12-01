@@ -2,6 +2,7 @@ package pipeline
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"necromanciarr/internal/store"
@@ -24,6 +25,7 @@ func (run candidateRun) cover(ctx context.Context, candidate store.Candidate, to
 	if err != nil {
 		return torrentcheck.Report{}, false, err
 	}
+	tracker.reportPieces = run.piecesReporter(ctx, candidate)
 	if tracker.resumed {
 		run.result.Resumed++
 	}
@@ -50,6 +52,15 @@ func (run candidateRun) cover(ctx context.Context, candidate store.Candidate, to
 	return report, false, nil
 }
 
+// piecesReporter publie l'avancement des pièces du candidat, au rythme des enregistrements du tracker.
+func (run candidateRun) piecesReporter(ctx context.Context, candidate store.Candidate) func(checkedPieces, totalPieces int) {
+	label := shortInfohash(candidate.Infohash)
+	return func(checkedPieces, totalPieces int) {
+		current := fmt.Sprintf("%s — pieces %d/%d", label, checkedPieces, totalPieces)
+		reportProgress(ctx, run.result, run.candidateIndex, run.candidateCount, current)
+	}
+}
+
 // progressTracker tient les pièces contrôlées et vérifiées pendant la couverture et les enregistre régulièrement.
 type progressTracker struct {
 	ctx           context.Context
@@ -58,7 +69,9 @@ type progressTracker struct {
 	totalPieces   int
 	checked       []byte
 	verified      []byte
+	checkedCount  int
 	verifiedCount int
+	reportPieces  func(checkedPieces, totalPieces int)
 	resumed       bool
 	sinceSave     int
 	lastSave      time.Time
@@ -83,6 +96,7 @@ func (run candidateRun) newProgressTracker(ctx context.Context, candidateID int6
 	}
 	copy(tracker.checked, previous.CheckedBitset)
 	copy(tracker.verified, previous.VerifiedBitset)
+	tracker.checkedCount = countBits(tracker.checked, totalPieces)
 	tracker.verifiedCount = countBits(tracker.verified, totalPieces)
 	tracker.resumed = true
 	return tracker, nil
@@ -103,7 +117,10 @@ func (tracker *progressTracker) record(pieceIndex int, verified bool) error {
 	if lockLost(tracker.ctx) {
 		return ErrLockLost
 	}
-	setBit(tracker.checked, pieceIndex)
+	if !hasBit(tracker.checked, pieceIndex) {
+		setBit(tracker.checked, pieceIndex)
+		tracker.checkedCount++
+	}
 	if verified && !hasBit(tracker.verified, pieceIndex) {
 		setBit(tracker.verified, pieceIndex)
 		tracker.verifiedCount++
@@ -112,6 +129,9 @@ func (tracker *progressTracker) record(pieceIndex int, verified bool) error {
 	isDue := tracker.sinceSave >= tracker.every() || time.Since(tracker.lastSave) >= tracker.interval()
 	if !isDue {
 		return nil
+	}
+	if tracker.reportPieces != nil {
+		tracker.reportPieces(tracker.checkedCount, tracker.totalPieces)
 	}
 	if err := tracker.save(tracker.ctx); err != nil {
 		tracker.saveErr = err

@@ -86,6 +86,15 @@ func (work acceptedWork) eligibility(proposal store.Proposal) (store.Candidate, 
 	return candidate, ""
 }
 
+// label est l'élément en cours publié pour la proposition : l'infohash court de son candidat, sinon son numéro.
+func (work acceptedWork) label(proposal store.Proposal) string {
+	candidate, known := work.candidates[proposal.CandidateID]
+	if !known {
+		return fmt.Sprintf("proposal %d", proposal.ID)
+	}
+	return shortInfohash(candidate.Infohash)
+}
+
 // failProposal passe la proposition à failed avec la raison en avertissement ; l'opérateur peut la réaccepter.
 func failProposal(ctx context.Context, deps Deps, result *Result, proposalID int64, reason string) error {
 	result.Failed++
