@@ -244,6 +244,7 @@ func (run *matchRun) saveStates(ctx context.Context, sameSize []store.MediaFile,
 
 // saveReleaseForFiles enregistre la release avec les associations de ces fichiers, fusionnées avec celles déjà
 // enregistrées d'un candidat connu : chercher un fichier ne retire jamais l'association d'un autre.
+// ponytail: un pack couvrant N tailles est réécrit N fois à la première exécution (O(N²) lignes) ; grouper les écritures par release si des packs de plusieurs centaines de tailles pèsent.
 func (run *matchRun) saveReleaseForFiles(ctx context.Context, release libraryprovider.Release, matches []matcher.FileMatch) error {
 	key := candidateKey{infohash: release.Infohash, tracker: release.Tracker}
 	persistContext := context.WithoutCancel(ctx)
