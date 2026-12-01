@@ -13,7 +13,7 @@ import (
 	"necromanciarr/internal/web"
 )
 
-// reloadLoop sert tour après tour ; reloadRequests (capacité 1) fusionne les demandes rapprochées.
+// reloadLoop sert tour après tour ; reloadRequests (capacité 1) fusionne les signaux rapprochés.
 type reloadLoop struct {
 	out            *printer
 	args           []string
@@ -59,7 +59,7 @@ func (loop reloadLoop) requestReload() {
 	}
 }
 
-// clearPendingRequests oublie les demandes arrivées pendant la vidange : la relecture qui suit les couvre.
+// clearPendingRequests oublie les signaux arrivés pendant la vidange : la relecture qui suit les couvre.
 func (loop reloadLoop) clearPendingRequests() {
 	select {
 	case <-loop.reloadRequests:
