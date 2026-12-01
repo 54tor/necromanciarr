@@ -275,6 +275,11 @@
     "running": "Une étape est en cours ({action} n° {id}).",
     "unreachable": "Serveur injoignable : l’état de l’étape n’est plus à jour. Nouvelle tentative toutes les 2 secondes.",
     "runStage": "Lancer l’étape {title}",
+    "cachedSearches": "{count} recherche servie par le cache | {count} recherche servie par le cache | {count} recherches servies par le cache",
+    "refresh": {
+      "label": "Actualiser les recherches",
+      "hint": "Interroge de nouveau le fournisseur et ignore les résultats mis en cache pendant 7 jours au plus."
+    },
     "noCounters": "Aucun élément",
     "result": "Voir le résultat",
     "resultOf": "Voir le résultat du job n° {id}",

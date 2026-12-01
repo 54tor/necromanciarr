@@ -221,6 +221,7 @@ export interface StageResult {
   linked: number
   seeded: number
   seeded_paused_incomplete: number
+  cached_searches?: number
   warnings?: Warning[]
 }
 

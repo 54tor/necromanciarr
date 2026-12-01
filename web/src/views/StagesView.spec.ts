@@ -359,4 +359,76 @@ describe('StagesView', () => {
 
     expect(wrapper.find('[role="progressbar"]').exists()).toBe(false)
   })
+
+  it('StagesView_refreshButtonRunsTheMatchStageWithTheRefreshFlag', async () => {
+    const calls = installFakeApi({
+      'GET /api/jobs': [],
+      'POST /api/stages/{stage}/run': () => job({ id: 8 }),
+    })
+    const wrapper = mount(StagesView)
+    await flushPromises()
+
+    await wrapper.find('button[data-action="refresh-searches"]').trigger('click')
+    await flushPromises()
+
+    const callObtained = calls.at(-1)
+    expect(callObtained?.path).toBe('/api/stages/match/run')
+    expect(callObtained?.query.get('refresh')).toBe('1')
+  })
+
+  it('StagesView_disablesTheRefreshButtonWhileAJobRuns', async () => {
+    installFakeApi({ 'GET /api/jobs': () => [job()] })
+    const wrapper = mount(StagesView)
+    await flushPromises()
+
+    const refreshButton = wrapper.find('button[data-action="refresh-searches"]')
+
+    expect(refreshButton.attributes('disabled')).toBeDefined()
+    expect(refreshButton.attributes('title')).toContain('7 jours')
+  })
+
+  it('StagesView_explainsARejectedRefreshStart', async () => {
+    installFakeApi({
+      'GET /api/jobs': [],
+      'POST /api/stages/{stage}/run': () => failure(409, 'stage_running'),
+    })
+    const wrapper = mount(StagesView)
+    await flushPromises()
+
+    await wrapper.find('button[data-action="refresh-searches"]').trigger('click')
+    await flushPromises()
+
+    expect(toastError).toHaveBeenCalledWith('Une étape est déjà en cours.')
+  })
+
+  it.each([
+    [1, '1 recherche servie par le cache'],
+    [3, '3 recherches servies par le cache'],
+  ])('StagesView_summaryShowsCachedSearches_%i', async (cachedSearches, valueExpected) => {
+    installFakeApi({
+      'GET /api/jobs': () => [
+        job({
+          id: 6,
+          state: 'done',
+          result: { ...verifyResult, stage: 'match', cached_searches: cachedSearches },
+        }),
+      ],
+    })
+    const wrapper = mount(StagesView)
+    await flushPromises()
+
+    expect(wrapper.find('tbody tr').text()).toContain(valueExpected)
+  })
+
+  it('StagesView_summaryOmitsCachedSearchesWhenZero', async () => {
+    installFakeApi({
+      'GET /api/jobs': () => [
+        job({ id: 7, state: 'done', result: { ...verifyResult, stage: 'match' } }),
+      ],
+    })
+    const wrapper = mount(StagesView)
+    await flushPromises()
+
+    expect(wrapper.find('tbody tr').text()).not.toContain('cache')
+  })
 })

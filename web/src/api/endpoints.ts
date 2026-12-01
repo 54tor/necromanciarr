@@ -103,7 +103,8 @@ export const api = {
   force: (proposalId: number) =>
     post<ForceResult>(`/api/proposals/${proposalId}/force`, { confirm: true }),
   acceptGroup: (groupId: number) => post<GroupResult>(`/api/groups/${groupId}/accept`),
-  runStage: (stage: StageName) => post<Job>(`/api/stages/${stage}/run`),
+  runStage: (stage: StageName, options: { refresh?: boolean } = {}) =>
+    post<Job>(`/api/stages/${stage}/run${options.refresh ? '?refresh=1' : ''}`),
   dedupePlan: () => post<Job>('/api/dedupe/plan'),
   dedupeApply: (proposalId: number, dryRun: boolean, acceptPending: boolean) =>
     post<Job>(`/api/dedupe/${proposalId}/apply`, {

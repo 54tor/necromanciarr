@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LoaderCircle, Play } from '@lucide/vue'
+import { LoaderCircle, Play, RefreshCw } from '@lucide/vue'
 import { computed, h, onMounted, ref } from 'vue'
 import { api } from '@/api/endpoints'
 import type { Job, StageName } from '@/api/types'
@@ -21,6 +21,7 @@ import { t } from '@/i18n'
 import type { DataColumn } from '@/lib/dataTable'
 import { formatDateTime } from '@/lib/format'
 import {
+  cachedSearchesText,
   counterLines,
   jobActionLabel,
   reasonLines,
@@ -121,6 +122,16 @@ onMounted(refresh)
         >
           <Play aria-hidden="true" /> {{ t(`stages.names.${stage}`) }}
         </Button>
+        <Button
+          variant="outline"
+          data-action="refresh-searches"
+          data-scope="toolbar"
+          :disabled="busy"
+          :title="t('stages.refresh.hint')"
+          @click="start(() => api.runStage('match', { refresh: true }))"
+        >
+          <RefreshCw aria-hidden="true" /> {{ t('stages.refresh.label') }}
+        </Button>
       </template>
     </PageToolbar>
     <p class="text-sm text-muted-foreground" aria-live="polite" data-testid="job-state">
@@ -184,6 +195,7 @@ onMounted(refresh)
             <li v-for="line in counterLines(shownResult)" :key="line.label">
               {{ t('common.labelValue', { label: line.label, value: line.value }) }}
             </li>
+            <li v-if="cachedSearchesText(shownResult)">{{ cachedSearchesText(shownResult) }}</li>
           </ul>
           <div v-if="reasonLines(shownResult).length > 0">
             <p class="text-sm font-medium">{{ t('stages.reasons') }}</p>

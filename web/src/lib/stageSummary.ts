@@ -44,14 +44,22 @@ export function reasonLines(result: StageResult): SummaryLine[] {
   }))
 }
 
+/** cachedSearchesText nomme les recherches servies par le cache, ou rien s'il n'y en a pas. */
+export function cachedSearchesText(result: StageResult): string | undefined {
+  const count = result.cached_searches ?? 0
+  return count > 0 ? t('stages.cachedSearches', { count }, count) : undefined
+}
+
 /** summaryText résume un job en une ligne : compteurs non nuls et motifs, ou l'erreur d'un job en échec. */
 export function summaryText(job: Job): string {
   if (job.state === 'failed') return messageForCode(job.error?.code ?? 'failure')
   const result = stageResultOf(job)
   if (!result) return '—'
   const lines = [...counterLines(result), ...reasonLines(result)].filter((line) => line.value > 0)
-  if (lines.length === 0) return t('stages.noCounters')
-  return lines
-    .map((line) => t('common.labelValue', { label: line.label, value: line.value }))
-    .join(', ')
+  const parts = lines.map((line) =>
+    t('common.labelValue', { label: line.label, value: line.value }),
+  )
+  const cachedText = cachedSearchesText(result)
+  if (cachedText) parts.push(cachedText)
+  return parts.length === 0 ? t('stages.noCounters') : parts.join(', ')
 }

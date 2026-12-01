@@ -275,6 +275,11 @@
     "running": "A stage is running ({action} #{id}).",
     "unreachable": "Server unreachable: the stage state is no longer up to date. Retrying every 2 seconds.",
     "runStage": "Run the {title} stage",
+    "cachedSearches": "{count} searches served from the cache | {count} search served from the cache | {count} searches served from the cache",
+    "refresh": {
+      "label": "Refresh searches",
+      "hint": "Queries the provider again and ignores results cached for up to 7 days."
+    },
     "noCounters": "No items",
     "result": "View result",
     "resultOf": "View the result of job #{id}",
