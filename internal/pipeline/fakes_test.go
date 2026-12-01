@@ -35,14 +35,14 @@ func (source fakeArr) Items(context.Context) ([]arr.Item, error) {
 	return source.items, nil
 }
 
-// fakeProvider imite le fournisseur : filtre par identifiant, et par taille seulement si honourSizes.
+// fakeProvider imite le fournisseur : renvoie tout, ou seulement les releases d'une des tailles demandées si honourSizes.
 type fakeProvider struct {
 	releases    []libraryprovider.Release
 	honourSizes bool
 	failOnCall  int
 	failure     error
-	// alwaysFailTVDB fait échouer chaque recherche de cet identifiant TVDB (erreur ordinaire, l'étape continue).
-	alwaysFailTVDB int
+	// alwaysFailSize fait échouer chaque recherche portant cette taille (erreur ordinaire, l'étape continue).
+	alwaysFailSize int64
 	queries        []libraryprovider.Query
 }
 
@@ -53,13 +53,12 @@ func (provider *fakeProvider) Search(_ context.Context, query libraryprovider.Qu
 	if provider.failure != nil && len(provider.queries) == provider.failOnCall {
 		return nil, provider.failure
 	}
-	if provider.alwaysFailTVDB != 0 && query.TVDBID == provider.alwaysFailTVDB {
+	if provider.alwaysFailSize != 0 && slices.Contains(query.Sizes, provider.alwaysFailSize) {
 		return nil, errFakeSearch
 	}
 	var found []libraryprovider.Release
 	for _, release := range provider.releases {
-		sameID := (query.TMDBID != 0 && release.TMDBID == query.TMDBID) || (query.TVDBID != 0 && release.TVDBID == query.TVDBID)
-		if sameID && (!provider.honourSizes || hasAnySize(release, query.Sizes)) {
+		if !provider.honourSizes || hasAnySize(release, query.Sizes) {
 			found = append(found, release)
 		}
 	}

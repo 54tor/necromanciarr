@@ -42,7 +42,7 @@ func ProviderIdentityOf(libraryAPI, token string) string {
 }
 
 // searchCacheKeyVersion s'incrémente quand la forme de la clé ou des réponses mises en cache change.
-const searchCacheKeyVersion = 1
+const searchCacheKeyVersion = 2
 
 // providerSearchKey est l'encodage canonique de la clé : la requête entière, le fournisseur par son empreinte.
 type providerSearchKey struct {

@@ -5,6 +5,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- The provider search is made by exact file sizes, one query per folder, without a TMDB/TVDB id; the cached answers of earlier builds are no longer reused.
 - The Match stage keeps the provider's answer for each group of external ids for 7 days: a relaunched Match no longer repeats those searches (`cached_searches` in its result, `(cache)` in the progress label), a changed provider URL or token or a changed file size searches again, and "Refresh searches" in the Stages page (`POST /api/stages/match/run?refresh=1`) bypasses the cache and rewrites it.
 - A running stage reports its progress live: the job gains a `progress` object (`done`, `total`, `processed`, `skipped`, `failed`, `current`; `total` is 0 when unknown), and the Stages page shows a progress bar, or the counters when the total is unknown, with the file, group, torrent or proposal in progress. Progress is kept in memory only and the CLI does not display it.
 - A `publicUrl` setting (`http(s)://host[:port]`, clear in the database) gives the address users reach: it pins the WebAuthn origin and relying-party ID, available over https or on `localhost` (without it, a loopback listen uses `http://localhost:<port>`). `doctor` warns (`auth_public_url_missing`) when the listen address is not loopback and `publicUrl` is empty or not https. It also warns (`auth_public_url_unusable`) when `publicUrl` is https on an IP address or a host ending with a dot, which cannot be a WebAuthn identifier.

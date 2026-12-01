@@ -50,7 +50,7 @@ func TestScanReportsOneSnapshotPerFileWithTheTotal(t *testing.T) {
 func TestMatchReportsOneSnapshotPerGroupWithTheTotal(t *testing.T) {
 	mediaStore := openTestStore(t)
 	addMediaFile(t, mediaStore, "/home/u/media/a.mkv", 100, 1)
-	addMediaFile(t, mediaStore, "/home/u/media/b.mkv", 200, 2)
+	addMediaFile(t, mediaStore, "/home/u/other/b.mkv", 200, 2)
 	provider := &fakeProvider{honourSizes: true}
 	var snapshots []progress.Snapshot
 
@@ -60,8 +60,8 @@ func TestMatchReportsOneSnapshotPerGroupWithTheTotal(t *testing.T) {
 	}
 
 	valeurAttendue := []progress.Snapshot{
-		{Done: 0, Total: 2, Current: "tmdb 1"},
-		{Done: 1, Total: 2, Processed: 1, Current: "tmdb 2"},
+		{Done: 0, Total: 2, Current: "media"},
+		{Done: 1, Total: 2, Processed: 1, Current: "other"},
 		{Done: 2, Total: 2, Processed: 2},
 	}
 	if !slices.Equal(snapshots, valeurAttendue) {
@@ -72,8 +72,8 @@ func TestMatchReportsOneSnapshotPerGroupWithTheTotal(t *testing.T) {
 func TestMatchReportsFailedSearchesInTheCounters(t *testing.T) {
 	mediaStore := openTestStore(t)
 	addMediaFile(t, mediaStore, "/home/u/media/a.mkv", 100, 1)
-	addEpisodeFile(t, mediaStore, "/home/u/media/s01e01.mkv", 200, 7)
-	provider := &fakeProvider{honourSizes: true, alwaysFailTVDB: 7, releases: []libraryprovider.Release{release(hashA, "t1", 1, 100)}}
+	addEpisodeFile(t, mediaStore, "/home/u/shows/s01e01.mkv", 200, 7)
+	provider := &fakeProvider{honourSizes: true, alwaysFailSize: 200, releases: []libraryprovider.Release{release(hashA, "t1", 1, 100)}}
 	var snapshots []progress.Snapshot
 
 	result, err := Run(contextWithRecorder(&snapshots), StageMatch, matchDeps(mediaStore, provider))
@@ -82,8 +82,8 @@ func TestMatchReportsFailedSearchesInTheCounters(t *testing.T) {
 	}
 
 	valeurAttendue := []progress.Snapshot{
-		{Done: 0, Total: 2, Current: "tvdb 7"},
-		{Done: 1, Total: 2, Failed: 1, Current: "tmdb 1"},
+		{Done: 0, Total: 2, Current: "media"},
+		{Done: 1, Total: 2, Processed: 1, Current: "shows"},
 		{Done: 2, Total: 2, Processed: 1, Failed: 1},
 	}
 	if !slices.Equal(snapshots, valeurAttendue) || result.Failed != 1 {

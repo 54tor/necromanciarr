@@ -13,7 +13,7 @@ func TestSearchCacheKeyEncodingCarriesTheKeyVersionFirst(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	valeurAttendue := `{"version":1,"provider":"p"`
+	valeurAttendue := `{"version":2,"provider":"p"`
 	if valeurObtenue := string(encoded); !strings.HasPrefix(valeurObtenue, valeurAttendue) {
 		t.Fatalf("valeurObtenue %s, valeurAttendue prefix %s", valeurObtenue, valeurAttendue)
 	}

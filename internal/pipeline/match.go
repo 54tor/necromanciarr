@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path"
 	"slices"
 	"time"
 
@@ -39,8 +40,8 @@ type pendingCandidate struct {
 	local   map[int64]store.MediaFile
 }
 
-// runMatch périme chaque candidat dont un fichier a changé, cherche une fois par identifiant externe en cumulant pour
-// chaque release les fichiers locaux de tous les groupes où elle apparaît, puis enregistre chaque release une seule fois
+// runMatch périme chaque candidat dont un fichier a changé, cherche une fois par dossier en cumulant pour
+// chaque release les fichiers locaux de tous les dossiers où elle apparaît, puis enregistre chaque release une seule fois
 // si un de ses fichiers a exactement la taille d'un fichier local ; tous les torrents sont gardés. Les groupes que le
 // fournisseur ne couvre pas sont ensuite cherchés chez les indexeurs (searchIndexers).
 func runMatch(ctx context.Context, deps Deps) (Result, error) {
@@ -61,7 +62,7 @@ func runMatch(ctx context.Context, deps Deps) (Result, error) {
 		return result, err
 	}
 	pending := map[candidateKey]*pendingCandidate{}
-	searchErr := searchGroups(ctx, deps, &result, groupByExternalID(files), pending)
+	searchErr := searchGroups(ctx, deps, &result, groupByFolder(files), pending)
 	if lockLost(ctx) {
 		// Un autre processus tient le verrou : plus aucune écriture.
 		return result, searchErr
@@ -96,22 +97,26 @@ func knownCandidateKeys(ctx context.Context, deps Deps) (map[candidateKey]int64,
 	return known, nil
 }
 
-// searchGroups cherche groupe par groupe et cumule les releases dans pending, sans rien écrire.
-func searchGroups(ctx context.Context, deps Deps, result *Result, groups map[externalIDs][]store.MediaFile, pending map[candidateKey]*pendingCandidate) error {
-	sortedIDs := slices.SortedFunc(maps.Keys(groups), compareExternalIDs)
-	for groupIndex, ids := range sortedIDs {
+// searchGroups cherche dossier par dossier, par tailles exactes, et cumule les releases dans pending, sans rien écrire.
+func searchGroups(ctx context.Context, deps Deps, result *Result, groups map[string][]store.MediaFile, pending map[candidateKey]*pendingCandidate) error {
+	sortedFolders := slices.Sorted(maps.Keys(groups))
+	for folderIndex, folder := range sortedFolders {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		query := groupQuery(ids, groups[ids])
-		queryKey := searchCacheKey(deps.ProviderIdentity, query)
-		if releases, cached := lookupSearch(ctx, deps, queryKey); cached {
-			reportProgress(ctx, result, groupIndex, len(sortedIDs), ids.String()+" (cache)")
-			result.CachedSearches++
-			acceptReleases(result, pending, releases, groups[ids])
+		query := groupQuery(groups[folder])
+		if len(query.Sizes) == 0 {
 			continue
 		}
-		reportProgress(ctx, result, groupIndex, len(sortedIDs), ids.String())
+		folderName := path.Base(folder)
+		queryKey := searchCacheKey(deps.ProviderIdentity, query)
+		if releases, cached := lookupSearch(ctx, deps, queryKey); cached {
+			reportProgress(ctx, result, folderIndex, len(sortedFolders), folderName+" (cache)")
+			result.CachedSearches++
+			acceptReleases(result, pending, releases, groups[folder])
+			continue
+		}
+		reportProgress(ctx, result, folderIndex, len(sortedFolders), folderName)
 		releases, err := deps.Sources.Search(ctx, query)
 		if err != nil {
 			if stopErr := stopError(StageMatch, err); stopErr != nil {
@@ -122,9 +127,9 @@ func searchGroups(ctx context.Context, deps Deps, result *Result, groups map[ext
 			continue
 		}
 		storeSearch(ctx, deps, queryKey, releases)
-		acceptReleases(result, pending, releases, groups[ids])
+		acceptReleases(result, pending, releases, groups[folder])
 	}
-	reportProgress(ctx, result, len(sortedIDs), len(sortedIDs), "")
+	reportProgress(ctx, result, len(sortedFolders), len(sortedFolders), "")
 	return nil
 }
 
@@ -153,26 +158,18 @@ func stopError(stage Stage, err error) error {
 	return resumable
 }
 
-// groupByExternalID regroupe par TMDB, à défaut par TVDB ; un fichier sans identifiant n'est pas cherchable en v1.
-func groupByExternalID(files []store.MediaFile) map[externalIDs][]store.MediaFile {
-	groups := map[externalIDs][]store.MediaFile{}
+// groupByFolder regroupe les fichiers par dossier parent du chemin stocké (local ou sftp://, séparateur /).
+func groupByFolder(files []store.MediaFile) map[string][]store.MediaFile {
+	groups := map[string][]store.MediaFile{}
 	for _, file := range files {
-		switch {
-		case file.TMDBID != 0:
-			groups[externalIDs{tmdbID: file.TMDBID}] = append(groups[externalIDs{tmdbID: file.TMDBID}], file)
-		case file.TVDBID != 0:
-			groups[externalIDs{tvdbID: file.TVDBID}] = append(groups[externalIDs{tvdbID: file.TVDBID}], file)
-		}
+		folder := path.Dir(file.Path)
+		groups[folder] = append(groups[folder], file)
 	}
 	return groups
 }
 
-func compareExternalIDs(left, right externalIDs) int {
-	return cmp.Or(cmp.Compare(left.tmdbID, right.tmdbID), cmp.Compare(left.tvdbID, right.tvdbID))
-}
-
-// groupQuery demande les releases de l'identifiant ayant une des tailles du groupe ; le client découpe les tailles.
-func groupQuery(ids externalIDs, files []store.MediaFile) libraryprovider.Query {
+// groupQuery demande les releases ayant une des tailles exactes des fichiers ; le client découpe les tailles.
+func groupQuery(files []store.MediaFile) libraryprovider.Query {
 	sizes := make([]int64, 0, len(files))
 	for _, file := range files {
 		if file.Size > 0 {
@@ -180,7 +177,7 @@ func groupQuery(ids externalIDs, files []store.MediaFile) libraryprovider.Query 
 		}
 	}
 	slices.Sort(sizes)
-	return libraryprovider.Query{TMDBID: ids.tmdbID, TVDBID: ids.tvdbID, Sizes: slices.Compact(sizes)}
+	return libraryprovider.Query{Sizes: slices.Compact(sizes)}
 }
 
 // savePending enregistre chaque release cumulée, une transaction par candidat, même après annulation par l'appelant

@@ -203,7 +203,7 @@ func TestMatchProgressLabelsACachedGroup(t *testing.T) {
 
 	runCachedMatch(t, contextWithRecorder(&snapshots), deps)
 
-	valeurAttendue := "tmdb 1 (cache)"
+	valeurAttendue := "media (cache)"
 	for _, snapshot := range snapshots {
 		if snapshot.Current == valeurAttendue {
 			return

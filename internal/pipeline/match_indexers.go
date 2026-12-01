@@ -151,7 +151,7 @@ func uncoveredSizes(group []store.MediaFile, covered map[int64]bool) []int64 {
 func mediaQueryOf(deps Deps, key indexerGroupKey, group []store.MediaFile, uncovered []int64) sources.MediaQuery {
 	query := sources.MediaQuery{
 		TMDBID: key.tmdbID, TVDBID: key.tvdbID, Season: key.season, Series: key.tmdbID == 0,
-		Sizes: groupQuery(externalIDs{}, group).Sizes, Uncovered: uncovered, GroupKey: groupKeyOf(key, uncovered),
+		Sizes: groupQuery(group).Sizes, Uncovered: uncovered, GroupKey: groupKeyOf(key, uncovered),
 		AnnounceConfigured: func(tracker string) bool {
 			return deps.Announces.Resolve(tracker, false).Source == sources.AnnounceConfig
 		},

@@ -156,8 +156,8 @@ func TestMatchStage_createsCandidatesForExactSizeOnly(t *testing.T) {
 		t.Fatalf("gotValue %+v / %+v", byHash, gotResult)
 	}
 	expectedSizes := []int64{100, 300}
-	if len(provider.queries) != 1 || provider.queries[0].TMDBID != 1 || !slices.Equal(provider.queries[0].Sizes, expectedSizes) {
-		t.Fatalf("gotValue queries %+v, expectedValue one tmdb query with sizes %v", provider.queries, expectedSizes)
+	if len(provider.queries) != 1 || provider.queries[0].TMDBID != 0 || provider.queries[0].TVDBID != 0 || !slices.Equal(provider.queries[0].Sizes, expectedSizes) {
+		t.Fatalf("gotValue queries %+v, expectedValue one size-only query with sizes %v", provider.queries, expectedSizes)
 	}
 	files, err := mediaStore.ListCandidateFiles(context.Background(), byHash[hashA].ID)
 	if err != nil {
@@ -252,8 +252,8 @@ func TestMatchStage_isIdempotentAndMarksStaleCandidates(t *testing.T) {
 func TestMatchStage_stopsCleanlyOnRateLimit(t *testing.T) {
 	mediaStore := openTestStore(t)
 	addMediaFile(t, mediaStore, "/home/u/media/a.mkv", 100, 1)
-	addMediaFile(t, mediaStore, "/home/u/media/b.mkv", 200, 2)
-	addMediaFile(t, mediaStore, "/home/u/media/c.mkv", 300, 3)
+	addMediaFile(t, mediaStore, "/home/u/other/b.mkv", 200, 2)
+	addMediaFile(t, mediaStore, "/home/u/third/c.mkv", 300, 3)
 	provider := &fakeProvider{
 		honourSizes: true, releases: []libraryprovider.Release{release(hashA, "t1", 1, 100), release(hashC, "t1", 3, 300)},
 		failOnCall: 2, failure: &libraryprovider.RateLimitedError{RetryAfter: 30 * time.Second},
@@ -317,7 +317,7 @@ func lockLostDeps(stealing *lockStealingStore, provider providerSearcher) Deps {
 func TestRun_stopsTheStageWhenTheLockIsStolen(t *testing.T) {
 	mediaStore := openTestStore(t)
 	addMediaFile(t, mediaStore, "/home/u/media/a.mkv", 100, 1)
-	addMediaFile(t, mediaStore, "/home/u/media/b.mkv", 200, 2)
+	addMediaFile(t, mediaStore, "/home/u/other/b.mkv", 200, 2)
 	provider := &blockingProvider{firstReleases: []libraryprovider.Release{release(hashA, "t1", 1, 100)}}
 	stealing := &lockStealingStore{Store: mediaStore}
 
@@ -337,7 +337,7 @@ func TestRun_stopsTheStageWhenTheLockIsStolen(t *testing.T) {
 func TestRun_stopsTheStageAfterThreeRefreshFailures(t *testing.T) {
 	mediaStore := openTestStore(t)
 	addMediaFile(t, mediaStore, "/home/u/media/a.mkv", 100, 1)
-	addMediaFile(t, mediaStore, "/home/u/media/b.mkv", 200, 2)
+	addMediaFile(t, mediaStore, "/home/u/other/b.mkv", 200, 2)
 	stealing := &lockStealingStore{Store: mediaStore, refreshFailure: errFakeRefresh}
 
 	_, err := Run(context.Background(), StageMatch, lockLostDeps(stealing, &blockingProvider{}))
@@ -355,11 +355,11 @@ func TestRun_tinyLockTTLDoesNotPanic(t *testing.T) {
 	}
 }
 
-// packUnderTwoIDs prépare un pack trouvé par deux groupes : un fichier TMDB et un fichier TVDB.
+// packUnderTwoIDs prépare un pack trouvé par deux dossiers : media et shows.
 func packUnderTwoIDs(t *testing.T, mediaStore *store.Store) libraryprovider.Release {
 	t.Helper()
 	addMediaFile(t, mediaStore, "/home/u/media/film.mkv", 100, 1)
-	addEpisodeFile(t, mediaStore, "/home/u/media/episode.mkv", 200, 5)
+	addEpisodeFile(t, mediaStore, "/home/u/shows/episode.mkv", 200, 5)
 	pack := release(hashA, "t1", 1, 100, 200)
 	pack.TVDBID = 5
 	return pack
@@ -462,8 +462,8 @@ func TestMatchStage_anIDThatAlwaysFailsDoesNotFreezeOtherCandidates(t *testing.T
 	ctx := context.Background()
 	mediaStore := openTestStore(t)
 	addMediaFile(t, mediaStore, "/home/u/media/a.mkv", 100, 1)
-	addEpisodeFile(t, mediaStore, "/home/u/media/broken.mkv", 300, 9)
-	deps := matchDeps(mediaStore, &fakeProvider{honourSizes: true, alwaysFailTVDB: 9, releases: []libraryprovider.Release{release(hashA, "t1", 1, 100)}})
+	addEpisodeFile(t, mediaStore, "/home/u/broken/broken.mkv", 300, 9)
+	deps := matchDeps(mediaStore, &fakeProvider{honourSizes: true, alwaysFailSize: 300, releases: []libraryprovider.Release{release(hashA, "t1", 1, 100)}})
 	if _, err := Run(ctx, StageMatch, deps); err != nil {
 		t.Fatal(err)
 	}
@@ -487,8 +487,8 @@ func TestMatchStage_rateLimitedRunStillSavesGrownAssociations(t *testing.T) {
 	ctx := context.Background()
 	mediaStore := openTestStore(t)
 	pack := packUnderTwoIDs(t, mediaStore)
-	addMediaFile(t, mediaStore, "/home/u/media/other.mkv", 300, 2)
-	// Groupes triés : TVDB 5, puis TMDB 1, puis TMDB 2.
+	addMediaFile(t, mediaStore, "/home/u/zzz/other.mkv", 300, 2)
+	// Dossiers triés : media, shows, zzz.
 	firstStop := &fakeProvider{honourSizes: true, releases: []libraryprovider.Release{pack}, failOnCall: 2, failure: &libraryprovider.RateLimitedError{}}
 	if _, err := Run(ctx, StageMatch, matchDeps(mediaStore, firstStop)); err == nil {
 		t.Fatal("expectedValue the first run to stop")
