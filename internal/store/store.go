@@ -117,7 +117,7 @@ type MediaFile struct {
 	TMDBID  int
 	TVDBID  int
 	// IMDBID, Title, Year, Season et Episode viennent du nom de fichier ; vides ou 0 si inconnus. Title est non fiable
-	// (nettoyé par arr, jamais écrit tel quel dans les traces). Season 0 avec Episode > 0 : épisode spécial.
+	// (nettoyé à la lecture du nom, jamais écrit tel quel dans les traces). Season 0 avec Episode > 0 : épisode spécial.
 	IMDBID  string
 	Title   string
 	Year    int

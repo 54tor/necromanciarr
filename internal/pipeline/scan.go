@@ -21,8 +21,8 @@ const (
 	ReasonEmptyRootNotPruned     = "empty_root_not_pruned"
 )
 
-// runScan inventorie les racines (une racine distante injoignable est laissée telle quelle, remote_unavailable), invalide tout candidat d'un fichier changé ou disparu, puis reporte les
-// identifiants TMDB/TVDB de Radarr et Sonarr sur les fichiers de même chemin.
+// runScan inventorie les racines (une racine distante injoignable est laissée telle quelle, remote_unavailable), invalide tout candidat d'un fichier changé ou disparu, puis renseigne
+// titre, année, saison et épisode de chaque fichier d'après son nom.
 func runScan(ctx context.Context, deps Deps) (Result, error) {
 	var result Result
 	before, err := deps.Store.ListMediaFiles(ctx)

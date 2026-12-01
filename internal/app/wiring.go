@@ -38,7 +38,7 @@ const (
 var warningMultipleClients = i18n.Message{Key: i18n.KeyWarningMultipleClients}
 
 // NewFromConfig construit le Service de production : store (config.ResolveDBPath), fournisseur de bibliothèque,
-// instances Radarr et Sonarr, premier client torrent, registre d'empreintes, mode et notificateur cross-seed, mapper
+// premier client torrent, registre d'empreintes, mode et notificateur cross-seed, mapper
 // de chemins, limiteur de lecture et registre de fichiers. Le Closer ferme les volumes sftp puis le store et garde
 // sa sonde de santé (Ping). Une erreur nomme le composant, jamais un secret. loadStored valide les éditions de la
 // configuration (nil : édition indisponible).

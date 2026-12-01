@@ -13,7 +13,7 @@ import (
 
 const arrPingTimeout = 30 * time.Second
 
-// ErrArrAccessDenied signale une instance Radarr ou Sonarr qui refuse la clé d'API.
+// Supprimé avec les contrôles arr (tâche 6).
 var ErrArrAccessDenied = errors.New("arr: access denied")
 
 type arrPinger struct {
