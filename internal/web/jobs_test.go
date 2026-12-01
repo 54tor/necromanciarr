@@ -91,7 +91,7 @@ func TestJobs_failedJobCarriesTheStableErrorCode(t *testing.T) {
 	}
 }
 
-func TestJobs_serverShutdownCancelsTheRunningJob(t *testing.T) {
+func TestServerShutdownStillFailsTheJobInsteadOfCancelling(t *testing.T) {
 	fake := &fakeService{stageGate: make(chan struct{})}
 	serverContext, cancel := context.WithCancel(context.Background())
 	handler := NewHandlerWithAssets(serverContext, fake, &fakeHealth{}, loopbackSettings(), builtAssets())
@@ -296,4 +296,43 @@ func TestJobProgressReadsAreRaceFree(t *testing.T) {
 			t.Fatal("valeurObtenue a snapshot shared with a reader, valeurAttendue a copy")
 		}
 	}
+}
+
+func cancelJobRequest(handler http.Handler, jobID int64) (int, string) {
+	response := serve(handler, apiRequest(http.MethodPost, "/api/jobs/"+strconv.FormatInt(jobID, 10)+"/cancel", ""))
+	return response.Code, response.Body.String()
+}
+
+func TestCancelJobEndsTheRunningJobAsCancelled(t *testing.T) {
+	fake := &fakeService{stageGate: make(chan struct{})}
+	handler := newTestHandler(t, fake, loopbackSettings())
+	running := startJob(t, handler, "/api/stages/match/run", `{}`)
+
+	gotStatus, body := cancelJobRequest(handler, running.ID)
+	if gotStatus != http.StatusOK || decodeJob(t, body).ID != running.ID {
+		t.Fatalf("gotValue %d %q, expectedValue 200 with the cancelled job", gotStatus, body)
+	}
+
+	valeurObtenue := waitJob(t, handler, running.ID)
+	valeurAttendue := JobCancelled
+	if valeurObtenue.State != valeurAttendue || valeurObtenue.Error != nil || valeurObtenue.FinishedAt == nil {
+		t.Fatalf("gotValue %+v, expectedValue a finished %q job without error", valeurObtenue, valeurAttendue)
+	}
+}
+
+func TestCancelJobRefusesAFinishedJob(t *testing.T) {
+	handler := newTestHandler(t, &fakeService{}, loopbackSettings())
+	finished := waitJob(t, handler, startJob(t, handler, "/api/dedupe/plan", `{}`).ID)
+
+	gotStatus, body := cancelJobRequest(handler, finished.ID)
+
+	expectError(t, "finished job", body, gotStatus, http.StatusConflict, errorCodeJobNotRunning)
+}
+
+func TestCancelJobRefusesAnUnknownJob(t *testing.T) {
+	handler := newTestHandler(t, &fakeService{}, loopbackSettings())
+
+	gotStatus, body := cancelJobRequest(handler, 999)
+
+	expectError(t, "unknown job", body, gotStatus, http.StatusNotFound, errorCodeNotFound)
 }

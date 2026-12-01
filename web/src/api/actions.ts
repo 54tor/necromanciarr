@@ -80,6 +80,7 @@ export const API_ROUTES: readonly ApiRoute[] = [
   { method: 'POST', path: '/api/setup/fix/{fixId}', action: '', mutating: false },
   { method: 'GET', path: '/api/jobs', action: '', mutating: false },
   { method: 'GET', path: '/api/jobs/{id}', action: '', mutating: false },
+  { method: 'POST', path: '/api/jobs/{id}/cancel', action: '', mutating: false },
   { method: 'GET', path: '/api/auth/session', action: '', mutating: false },
   { method: 'POST', path: '/api/auth/setup', action: '', mutating: false },
   { method: 'POST', path: '/api/auth/login', action: '', mutating: false },

@@ -61,6 +61,7 @@ var coreRoutes = []route{
 	{http.MethodPost, "/api/setup/fix/{fixId}", "", "apply a one-click fix offered by the doctor, such as creating a missing link folder", applySetupFix},
 	{http.MethodGet, "/api/jobs", "", "follow the long actions started by the action routes", listJobs},
 	{http.MethodGet, "/api/jobs/{id}", "", "follow one long action started by an action route", getJob},
+	{http.MethodPost, "/api/jobs/{id}/cancel", "", "stop a running long action", cancelJob},
 }
 
 // Paramètres de requête de la liste des propositions (mêmes filtres que la CLI).
@@ -520,7 +521,19 @@ func getJob(handler *Handler, request *http.Request) (any, int, error) {
 	}
 	job, found := handler.jobs.get(jobID)
 	if !found {
-		return nil, 0, newAPIError(http.StatusNotFound, errorCodeNotFound, i18n.Message{Key: i18n.KeyErrorWebJobNotFound})
+		return nil, 0, errJobNotFound
+	}
+	return job, http.StatusOK, nil
+}
+
+func cancelJob(handler *Handler, request *http.Request) (any, int, error) {
+	jobID, err := pathID(request, "id")
+	if err != nil {
+		return nil, 0, err
+	}
+	job, err := handler.jobs.cancel(jobID)
+	if err != nil {
+		return nil, 0, err
 	}
 	return job, http.StatusOK, nil
 }

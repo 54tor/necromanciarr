@@ -23,6 +23,7 @@ const (
 	errorCodeConfirmationRequired = "confirmation_required"
 	errorCodeMethodNotAllowed     = "method_not_allowed"
 	errorCodeShuttingDown         = "shutting_down"
+	errorCodeJobNotRunning        = "job_not_running"
 )
 
 // statusByErrorCode donne le statut HTTP de chaque code stable ; un code absent vaut 500.

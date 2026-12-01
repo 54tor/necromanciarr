@@ -55,6 +55,7 @@ var english = map[Key]string{
 	KeyErrorWebRefreshStage:                 "{name} only applies to the match stage",
 	KeyErrorWebJobNotFound:                  "job not found",
 	KeyErrorWebJobRunning:                   "another long action is running",
+	KeyErrorWebJobNotRunning:                "this job is not running",
 	KeyErrorWebShuttingDown:                 "the server is shutting down",
 	KeyErrorWebMethodNotAllowed:             "method not allowed",
 	KeyActionRun:                            "run one pipeline stage (scan, match, verify, link, seed)",

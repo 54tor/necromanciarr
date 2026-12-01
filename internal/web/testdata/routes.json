@@ -180,6 +180,12 @@
     "mutating": false
   },
   {
+    "method": "POST",
+    "path": "/api/jobs/{id}/cancel",
+    "action": "",
+    "mutating": false
+  },
+  {
     "method": "GET",
     "path": "/api/auth/session",
     "action": "",
