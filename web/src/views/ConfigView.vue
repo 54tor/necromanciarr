@@ -162,6 +162,25 @@ onMounted(config.load)
       <RotateCw class="size-4 shrink-0" aria-hidden="true" /> {{ t('config.restartRequired') }}
     </p>
 
+    <p
+      v-if="config.reloadPending.value"
+      role="status"
+      data-testid="config-reload-pending"
+      class="flex items-center gap-2 rounded-md bg-state-warn-surface p-3 text-sm text-state-warn"
+    >
+      <RefreshCw class="size-4 shrink-0" aria-hidden="true" /> {{ t('config.reloadPending') }}
+    </p>
+
+    <p
+      v-if="config.reloadError.value"
+      role="alert"
+      data-testid="config-reload-error"
+      class="flex items-center gap-2 rounded-md bg-state-warn-surface p-3 text-sm text-state-warn"
+    >
+      <RotateCw class="size-4 shrink-0" aria-hidden="true" />
+      {{ t('config.reloadError', { message: config.reloadError.value }) }}
+    </p>
+
     <ConfigSettingsSection
       :rows="settingRows"
       :disabled="isBusy"

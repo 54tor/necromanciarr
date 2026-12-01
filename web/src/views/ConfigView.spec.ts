@@ -47,6 +47,7 @@ function configSnapshot(overrides: Partial<ConfigSnapshot> = {}): ConfigSnapshot
     },
     orphans: [],
     restartRequired: false,
+    reloadPending: false,
     ...overrides,
   }
 }
@@ -230,6 +231,39 @@ describe('ConfigView', () => {
 
     expect(writeCalls(calls).map((call) => call.body)).toEqual([{ value: 'symlink' }])
     expect(wrapper.get('[data-testid="config-restart"]').text()).toContain('Redémarrez')
+  })
+
+  it('ConfigView affiche le rechargement en attente quand reloadPending est vrai', async () => {
+    const { wrapper, calls } = await mountView({
+      'GET /api/config': configSnapshot(),
+      'PUT /api/config/settings/{key}': configSnapshot({ reloadPending: true }),
+    })
+    await wrapper.get('[data-testid="edit-setting-linkType"]').trigger('click')
+    await flushPromises()
+    await clickInBody('config-form-submit')
+
+    expect(writeCalls(calls)).toHaveLength(1)
+    expect(wrapper.get('[data-testid="config-reload-pending"]').text()).toContain('Rechargement')
+    expect(wrapper.find('[data-testid="config-restart"]').exists()).toBe(false)
+  })
+
+  it('ConfigView affiche l’erreur de rechargement', async () => {
+    const { wrapper } = await mountView({
+      'GET /api/config': configSnapshot({ reloadError: 'bind: address already in use' }),
+    })
+
+    const valeurObtenue = wrapper.get('[data-testid="config-reload-error"]').text()
+    expect(valeurObtenue).toContain('bind: address already in use')
+    expect(wrapper.find('[data-testid="config-reload-pending"]').exists()).toBe(false)
+  })
+
+  it('ConfigView n’affiche plus le message de redémarrage quand reloadPending est vrai', async () => {
+    const { wrapper } = await mountView({
+      'GET /api/config': configSnapshot({ reloadPending: true, restartRequired: false }),
+    })
+
+    expect(wrapper.find('[data-testid="config-restart"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="config-reload-pending"]').exists()).toBe(true)
   })
 
   it('ConfigView signale un élément orphelin', async () => {

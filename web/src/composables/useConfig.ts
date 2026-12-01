@@ -10,6 +10,8 @@ export function useConfig() {
   const loading = ref(false)
   const loadFailed = ref(false)
   const restartRequired = computed(() => snapshot.value?.restartRequired === true)
+  const reloadPending = computed(() => snapshot.value?.reloadPending === true)
+  const reloadError = computed(() => snapshot.value?.reloadError)
 
   async function load(): Promise<void> {
     loading.value = true
@@ -31,6 +33,8 @@ export function useConfig() {
     loadFailed,
     pending,
     restartRequired,
+    reloadPending,
+    reloadError,
     load,
     saveSetting: (key: string, value: unknown) => write(() => api.putConfigSetting(key, value)),
     unsetSetting: (key: string) => write(() => api.unsetConfigSetting(key)),

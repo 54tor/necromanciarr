@@ -392,6 +392,8 @@ export interface ConfigSnapshot {
   lists: Record<string, ConfigItem[] | null> | null
   orphans: ConfigOrphan[] | null
   restartRequired: boolean
+  reloadPending: boolean
+  reloadError?: string
 }
 
 /** État d'accueil rendu par `GET /api/auth/session` : identifiant et facteurs seulement quand la session est ouverte. */

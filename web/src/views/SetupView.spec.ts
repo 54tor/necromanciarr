@@ -13,6 +13,7 @@ const emptySnapshot: ConfigSnapshot = {
   lists: {},
   orphans: [],
   restartRequired: false,
+  reloadPending: false,
 }
 
 const okTest: SetupTestResult = { status: 'ok', code: 'ok', detail: 'Joignable.' }
@@ -223,6 +224,29 @@ describe('SetupView', () => {
     await wrapper.get('[data-testid="skip-step"]').trigger('click')
 
     expect(wrapper.get('[data-testid="finished"]').text()).not.toContain('docker restart')
+  })
+
+  it('SetupView_showsThePendingReloadInsteadOfRestartCommandsWhenAReloadIsPending', async () => {
+    const reloadingSnapshot: ConfigSnapshot = { ...emptySnapshot, reloadPending: true }
+    installFakeApi({
+      'GET /api/config': emptySnapshot,
+      'POST /api/setup/test': okTest,
+      'PUT /api/config/lists/{list}/{id}': reloadingSnapshot,
+      'PUT /api/config/settings/{key}': reloadingSnapshot,
+    })
+    const wrapper = mount(SetupView)
+    await flushPromises()
+    await goToProviderStep(wrapper)
+
+    await fill(wrapper, 'field-trackerKey', 'tracker')
+    await fill(wrapper, 'field-trackerAnnounce', 'https://tracker.example.com/announce/passkey')
+    await wrapper.get('[data-testid="save"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-testid="skip-step"]').trigger('click')
+
+    const gotText = wrapper.get('[data-testid="finished"]').text()
+    expect(gotText).not.toContain('Redémarrez Necromanciarr')
+    expect(wrapper.find('[data-testid="setup-reload-pending"]').exists()).toBe(true)
   })
 
   it('App_showsTheAssistantWhenTheConfigurationIsEmptyAndSkipLeavesItWithoutBlocking', async () => {

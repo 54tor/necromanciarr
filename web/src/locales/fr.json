@@ -695,6 +695,8 @@
     "refresh": "Actualiser",
     "loadFailed": "Impossible de charger la configuration.",
     "restartRequired": "Configuration enregistrée. Redémarrez necromanciarr pour l’appliquer.",
+    "reloadPending": "Configuration enregistrée. Rechargement en cours : le service redémarre en interne, quelques secondes d’indisponibilité.",
+    "reloadError": "Le rechargement a échoué : {message}. Redémarrez necromanciarr pour appliquer la configuration.",
     "settings": "Réglages",
     "emptySettings": "Aucun réglage.",
     "emptyList": "Aucun élément.",
@@ -919,6 +921,7 @@
     "restartDocker": "Avec Docker :",
     "restartBinary": "Avec le binaire, arrêtez le processus puis relancez-le :",
     "noRestart": "Aucun redémarrage n’est nécessaire.",
+    "reloadPending": "Configuration enregistrée. Rechargement en cours : le service redémarre en interne, quelques secondes d’indisponibilité.",
     "skipStep": "Passer cette étape"
   },
   "auth": {

@@ -115,6 +115,13 @@ onUnmounted(setup.clearSecrets)
         <p class="text-sm text-muted-foreground">{{ t('setup.restartBinary') }}</p>
         <code class="rounded-md bg-muted p-2 font-mono text-sm">{{ BINARY_RESTART_COMMAND }}</code>
       </template>
+      <p
+        v-else-if="setup.reloadPending.value"
+        data-testid="setup-reload-pending"
+        class="text-sm text-muted-foreground"
+      >
+        {{ t('setup.reloadPending') }}
+      </p>
       <p v-else class="text-sm text-muted-foreground">{{ t('setup.noRestart') }}</p>
     </div>
 

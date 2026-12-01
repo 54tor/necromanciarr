@@ -149,6 +149,7 @@ const needsSetup = computed(
 )
 const currentStep = computed<SetupStepId>(() => SETUP_STEPS[stepIndex.value] ?? 'indexers')
 const restartRequired = computed(() => snapshot.value?.restartRequired === true)
+const reloadPending = computed(() => snapshot.value?.reloadPending === true)
 const isTestPassed = computed(
   () => testResult.value?.status === 'ok' || testResult.value?.status === 'warn',
 )
@@ -333,6 +334,7 @@ export function useSetup() {
     trackerMissing,
     finished,
     restartRequired,
+    reloadPending,
     itemSaved,
     needsSetup,
     needsTest,

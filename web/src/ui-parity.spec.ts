@@ -78,6 +78,7 @@ async function actionsRenderedBy(view: Component): Promise<Set<string>> {
       },
       orphans: [],
       restartRequired: false,
+      reloadPending: false,
     },
     'GET /api/proposals': (call) => {
       const kind = call.query.get('kind')
