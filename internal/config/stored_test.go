@@ -640,3 +640,13 @@ func TestLoadWith_commandLineUsageErrorIsNotAnInvalidStoredConfig(t *testing.T) 
 		t.Fatalf("valeurObtenue %v, valeurAttendue ErrUsage seul", err)
 	}
 }
+
+func TestLoadWith_ignoresRadarrAndSonarrEntries(t *testing.T) {
+	environment := crossSeedEnvironment(t, `module.exports = { radarr: ["http://example.com:7878?apikey=key"] };`)
+
+	_, err := LoadWith(nil, lookupFrom(environment), t.TempDir(), openFake(fakeStoredReader{}))
+
+	if err != nil {
+		t.Fatalf("valeurObtenue %v, valeurAttendue no error", err)
+	}
+}

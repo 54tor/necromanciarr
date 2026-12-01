@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"necromanciarr/internal/arr"
 	"necromanciarr/internal/config"
 	"necromanciarr/internal/doctor"
 	"necromanciarr/internal/torznab"
@@ -36,7 +35,7 @@ func serviceWithPinger(pingError error) (Service, *int, *config.ArrService) {
 }
 
 func TestTestCandidate_arrRejectedKeyReturnsFailWithKeyHint(t *testing.T) {
-	service, _, _ := serviceWithPinger(arr.ErrAccessDenied)
+	service, _, _ := serviceWithPinger(doctor.ErrArrAccessDenied)
 
 	valeurObtenue, err := service.TestCandidate(context.Background(), SetupCandidate{Kind: "radarr", URL: "http://example.com:7878", APIKey: candidateAPIKey})
 

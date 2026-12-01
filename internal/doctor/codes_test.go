@@ -15,7 +15,6 @@ import (
 	"strings"
 	"testing"
 
-	"necromanciarr/internal/arr"
 	"necromanciarr/internal/config"
 	"necromanciarr/internal/config/configtest"
 	"necromanciarr/internal/hashsource"
@@ -134,7 +133,7 @@ func codeScenarios(t *testing.T) []codeScenario {
 			config.Config{Radarr: []config.ArrService{{Kind: "radarr"}}, Sonarr: []config.ArrService{{Kind: "sonarr"}}},
 			Deps{NewPinger: func(service config.ArrService) Pinger {
 				if service.Kind == "radarr" {
-					return fakePinger{err: errors.Join(errors.New("x"), arr.ErrAccessDenied)}
+					return fakePinger{err: errors.Join(errors.New("x"), ErrArrAccessDenied)}
 				}
 				return fakePinger{err: context.DeadlineExceeded}
 			}},

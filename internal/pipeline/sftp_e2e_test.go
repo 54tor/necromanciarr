@@ -34,14 +34,13 @@ import (
 // requêtes du serveur ne doit contenir aucune écriture sous la racine canonique de la bibliothèque, et l'arbre de la
 // bibliothèque doit rester identique (contenu, droits, date, inode ; atime, ctime et nombre de liens exclus).
 
-// Chemins vus par le serveur, par Radarr (/movies) et par qBittorrent (/downloads/links).
+// Chemins vus par le serveur, par qBittorrent (/downloads/links).
 const (
 	sftpVolumeName = "seedbox"
 	sftpLibraryDir = "/library"
 	sftpLinkDir    = "/links"
 	sftpTorrentDir = "/torrents"
 	sftpRepairDir  = "/repair-links"
-	arrLibraryDir  = "/movies"
 	clientLinkDir  = "/downloads/links"
 )
 
@@ -221,7 +220,7 @@ func newSFTPWorld(t *testing.T, options ...sftptest.Option) *sftpWorld {
 		t.Fatal(err)
 	}
 	world.mapper = linker.NewMapper([]config.PathRule{
-		{From: sftpStored(sftpLibraryDir), To: arrLibraryDir}, {From: sftpStored(sftpLinkDir), To: clientLinkDir},
+		{From: sftpStored(sftpLinkDir), To: clientLinkDir},
 	})
 	world.root, world.linkDir, world.registry, world.productionOpener = world.localLibrary, sftpStored(sftpLinkDir), registry, true
 	world.applyFixture.mapper = world.mapper
@@ -306,7 +305,7 @@ func canonicalOnServer(t *testing.T, registry *fsys.Registry, remotePath string)
 
 func (world *sftpWorld) stageDeps() Deps {
 	deps := world.applyDeps()
-	deps.LibraryRoots, deps.Mapper, deps.ClientMapper = []string{sftpStored(sftpLibraryDir)}, world.mapper, world.mapper
+	deps.LibraryRoots, deps.ClientMapper = []string{sftpStored(sftpLibraryDir)}, world.mapper
 	return deps
 }
 

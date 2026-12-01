@@ -8,8 +8,6 @@ const (
 	KeyReasonAlreadyLinked               Key = "reason.already_linked"
 	KeyReasonAnnexChanged                Key = "reason.annex_changed"
 	KeyReasonAnnexWriteFailed            Key = "reason.annex_write_failed"
-	KeyReasonArrPathOutsideLibrary       Key = "reason.arr_path_outside_library"
-	KeyReasonArrPathsMatchedNothing      Key = "reason.arr_paths_matched_nothing"
 	KeyReasonAssignmentMismatch          Key = "reason.assignment_mismatch"
 	KeyReasonCandidateAlreadyLinked      Key = "reason.candidate_already_linked"
 	KeyReasonCandidateNotVerified        Key = "reason.candidate_not_verified"
@@ -17,7 +15,6 @@ const (
 	KeyReasonChangedFileInvalidated      Key = "reason.changed_file_invalidated"
 	KeyReasonClientPathInvalid           Key = "reason.client_path_invalid"
 	KeyReasonClientReadOnly              Key = "reason.client_read_only"
-	KeyReasonConflictingIds              Key = "reason.conflicting_ids"
 	KeyReasonCrossDevice                 Key = "reason.cross_device"
 	KeyReasonCrossseedNotifyFailed       Key = "reason.crossseed_notify_failed"
 	KeyReasonDestinationConflict         Key = "reason.destination_conflict"
@@ -40,7 +37,6 @@ const (
 	KeyReasonMissingPiecesAboveCap       Key = "reason.missing_pieces_above_cap"
 	KeyReasonNfoFetchFailed              Key = "reason.nfo_fetch_failed"
 	KeyReasonNoExactSize                 Key = "reason.no_exact_size"
-	KeyReasonNoExternalid                Key = "reason.no_external_id"
 	KeyReasonNoFileMatched               Key = "reason.no_file_matched"
 	KeyReasonNoLinkDirOnSameDevice       Key = "reason.no_link_dir_on_same_device"
 	KeyReasonNotATorrentProposal         Key = "reason.not_a_torrent_proposal"
@@ -102,15 +98,15 @@ const (
 var reasonKeys = []Key{
 	KeyReasonV2Only,
 	KeyReasonAddFailed, KeyReasonAlreadyInClient, KeyReasonAlreadyLinked, KeyReasonAnnexChanged,
-	KeyReasonAnnexWriteFailed, KeyReasonArrPathOutsideLibrary, KeyReasonArrPathsMatchedNothing, KeyReasonAssignmentMismatch,
+	KeyReasonAnnexWriteFailed, KeyReasonAssignmentMismatch,
 	KeyReasonCandidateAlreadyLinked, KeyReasonCandidateNotVerified, KeyReasonChangedFileStale, KeyReasonChangedFileInvalidated,
-	KeyReasonClientPathInvalid, KeyReasonClientReadOnly, KeyReasonConflictingIds, KeyReasonCrossDevice,
+	KeyReasonClientPathInvalid, KeyReasonClientReadOnly, KeyReasonCrossDevice,
 	KeyReasonCrossseedNotifyFailed, KeyReasonDestinationConflict, KeyReasonEmptyRootNotPruned, KeyReasonIncompleteAfterRecheck,
 	KeyReasonInfohashMismatch, KeyReasonInvalidTorrent, KeyReasonLinkChanged, KeyReasonLinkDirOverlapsLibrary,
 	KeyReasonLinkFailed, KeyReasonLinkKindRefused, KeyReasonLinkRootUnusable, KeyReasonLibraryRootUnavailable,
 	KeyReasonIdentityUnproven, KeyReasonClientPathUnmapped, KeyReasonRemoteUnavailable, KeyReasonMediaHashFailed,
 	KeyReasonMediaNotVerified, KeyReasonMissingFileRemoved, KeyReasonMissingPiecesAboveCap, KeyReasonNfoFetchFailed,
-	KeyReasonNoExactSize, KeyReasonNoExternalid, KeyReasonNoFileMatched, KeyReasonNoLinkDirOnSameDevice,
+	KeyReasonNoExactSize, KeyReasonNoFileMatched, KeyReasonNoLinkDirOnSameDevice,
 	KeyReasonNotATorrentProposal, KeyReasonNotLinked, KeyReasonNotPausedAfterAdd, KeyReasonNoVerifiedAssignment,
 	KeyReasonPausedIncomplete, KeyReasonPauseFailed, KeyReasonReadBudgetExceeded, KeyReasonReadError,
 	KeyReasonRecheckFailed, KeyReasonResumeFailed, KeyReasonSearchFailed, KeyReasonSourceChanged,

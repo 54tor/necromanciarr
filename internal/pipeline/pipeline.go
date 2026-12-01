@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"necromanciarr/internal/arr"
 	"necromanciarr/internal/crossseed"
 	"necromanciarr/internal/fsys"
 	"necromanciarr/internal/i18n"
@@ -107,11 +106,6 @@ type Store interface {
 	ReleaseRunLock(ctx context.Context, holder string) error
 }
 
-// ItemsSource liste les fichiers connus d'une instance Radarr ou Sonarr.
-type ItemsSource interface {
-	Items(ctx context.Context) ([]arr.Item, error)
-}
-
 // SourceChain est la chaîne de sources : le fournisseur de bibliothèque d'abord, puis les indexeurs Torznab ;
 // *sources.Chain convient. Les .nfo et la recherche par release restent au seul fournisseur.
 type SourceChain interface {
@@ -120,11 +114,6 @@ type SourceChain interface {
 	FetchTorrent(ctx context.Context, release sources.Release, budget *sources.Budget) (sources.Fetched, error)
 	SearchCandidates(ctx context.Context, media sources.MediaQuery, budget *sources.Budget) ([]sources.Found, sources.Report, error)
 	NewBudget() *sources.Budget
-}
-
-// PathMapper traduit un chemin vu par un service externe (côté To des règles) vers la vue de ce processus (côté From).
-type PathMapper interface {
-	Reverse(original string) (string, error)
 }
 
 // ClientPathMapper traduit un chemin de ce processus (côté From des règles) vers la vue du client torrent (côté To).
@@ -180,9 +169,7 @@ type Deps struct {
 	Store            Store
 	ScanRoot         RootScanner
 	LibraryRoots     []string
-	ArrSources       []ItemsSource
 	Sources          SourceChain
-	Mapper           PathMapper
 	ReadLimiter      torrentcheck.Limiter
 	ReadBudget       int64
 	OpenLocal        func(path string) (LocalFile, error)

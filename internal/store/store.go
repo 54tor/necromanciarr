@@ -116,7 +116,7 @@ type MediaFile struct {
 	ModTime time.Time
 	TMDBID  int
 	TVDBID  int
-	// IMDBID, Title, Year, Season et Episode viennent de Radarr/Sonarr ; vides ou 0 si inconnus. Title est non fiable
+	// IMDBID, Title, Year, Season et Episode viennent du nom de fichier ; vides ou 0 si inconnus. Title est non fiable
 	// (nettoyé par arr, jamais écrit tel quel dans les traces). Season 0 avec Episode > 0 : épisode spécial.
 	IMDBID  string
 	Title   string

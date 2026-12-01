@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"necromanciarr/internal/arr"
 	"necromanciarr/internal/libraryprovider"
 	"necromanciarr/internal/store"
 )
@@ -33,9 +32,9 @@ func writeMediaFile(t *testing.T, root, name string, size int) string {
 	return filePath
 }
 
-func scanDeps(mediaStore *store.Store, root string, sources ...ItemsSource) Deps {
+func scanDeps(mediaStore *store.Store, root string) Deps {
 	return Deps{
-		Store: mediaStore, ScanRoot: LibraryScanner(mediaStore, nil), LibraryRoots: []string{root}, ArrSources: sources,
+		Store: mediaStore, ScanRoot: LibraryScanner(mediaStore, nil), LibraryRoots: []string{root},
 		Now: func() time.Time { return fixedNow },
 	}
 }
@@ -55,10 +54,9 @@ func mediaFilesByPath(t *testing.T, mediaStore *store.Store) map[string]store.Me
 
 func TestScan_unchangedMetadataIsNotRewritten(t *testing.T) {
 	root := t.TempDir()
-	moviePath := writeMediaFile(t, root, "movies/Film.mkv", 10)
+	writeMediaFile(t, root, "movies/Film.mkv", 10)
 	counting := &countingMetadataStore{Store: openTestStore(t)}
-	item := arr.Item{Path: moviePath, TMDBID: 603, Title: "Film", Year: 1999}
-	deps := scanDeps(nil, root, fakeArr{items: []arr.Item{item}})
+	deps := scanDeps(nil, root)
 	deps.Store = counting
 	deps.ScanRoot = LibraryScanner(counting.Store, nil)
 
@@ -89,8 +87,7 @@ func TestScanStage_removesVanishedFilesAndInvalidatesTheirCandidates(t *testing.
 	root := t.TempDir()
 	vanishingPath := writeMediaFile(t, root, "movies/Gone.mkv", 10)
 	writeMediaFile(t, root, "movies/Kept.mkv", 20)
-	radarr := fakeArr{items: []arr.Item{{Path: vanishingPath, TMDBID: 1}}}
-	if _, err := Run(ctx, StageScan, scanDeps(mediaStore, root, radarr)); err != nil {
+	if _, err := Run(ctx, StageScan, scanDeps(mediaStore, root)); err != nil {
 		t.Fatal(err)
 	}
 	gone := mediaFilesByPath(t, mediaStore)[vanishingPath]
@@ -102,7 +99,7 @@ func TestScanStage_removesVanishedFilesAndInvalidatesTheirCandidates(t *testing.
 		t.Fatal(err)
 	}
 
-	gotResult, err := Run(ctx, StageScan, scanDeps(mediaStore, root, radarr))
+	gotResult, err := Run(ctx, StageScan, scanDeps(mediaStore, root))
 	if err != nil {
 		t.Fatal(err)
 	}

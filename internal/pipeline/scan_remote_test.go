@@ -6,11 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"necromanciarr/internal/config"
 	"necromanciarr/internal/fsys"
 	"necromanciarr/internal/fsys/fsystest"
 	"necromanciarr/internal/fsys/local"
-	"necromanciarr/internal/linker"
 	"necromanciarr/internal/store"
 )
 
@@ -62,7 +60,6 @@ func TestScan_remoteOutageKeepsTheExistingRemoteRows(t *testing.T) {
 	remoteFile := "sftp://" + remoteVolumeName + remoteLibraryPath + "/Film (1999)/film.mkv"
 	writeScanFile(t, volume.LocalPath(remoteLibraryPath+"/Film (1999)/film.mkv"))
 	writeScanFile(t, volume.LocalPath(remoteLibraryPath+"/Other (2001)/other.mkv"))
-	deps.Mapper = linker.NewMapper([]config.PathRule{{From: "sftp://" + remoteVolumeName + remoteLibraryPath, To: "/movies"}})
 	for range 2 {
 		if _, err := Run(context.Background(), StageScan, deps); err != nil {
 			t.Fatal(err)

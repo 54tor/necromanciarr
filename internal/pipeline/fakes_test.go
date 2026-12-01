@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"necromanciarr/internal/arr"
 	"necromanciarr/internal/libraryprovider"
 	"necromanciarr/internal/sources"
 	"necromanciarr/internal/store"
@@ -24,14 +23,6 @@ func openTestStore(t *testing.T) *store.Store {
 	}
 	t.Cleanup(func() { _ = openedStore.Close() })
 	return openedStore
-}
-
-type fakeArr struct {
-	items []arr.Item
-}
-
-func (source fakeArr) Items(context.Context) ([]arr.Item, error) {
-	return source.items, nil
 }
 
 // fakeProvider imite le fournisseur : renvoie tout, ou seulement les releases d'une des tailles demandées si honourSizes.

@@ -7,15 +7,15 @@ import (
 	"strconv"
 	"strings"
 
-	"necromanciarr/internal/arr"
 	"necromanciarr/internal/config"
 	"necromanciarr/internal/crossseed"
+	"necromanciarr/internal/httpsafe"
 	"necromanciarr/internal/i18n"
 	"necromanciarr/internal/qbit"
 )
 
 func newArrPinger(service config.ArrService) Pinger {
-	return arr.New(service.Kind, service.BaseURL, service.APIKey, arr.WithBasicAuth(service.User, service.Password))
+	return arrPinger{service: service, client: httpsafe.NewClient(arrPingTimeout)}
 }
 
 // arrChecks crée un contrôle par instance, identifié « arr:<kind>:<rang dans la liste du kind> ».
@@ -41,7 +41,7 @@ func CheckArrService(ctx context.Context, service config.ArrService, deps Deps) 
 	switch {
 	case err == nil:
 		return Result{Status: OK, Code: CodeOK, Detail: message(i18n.KeyDoctorArrOK)}
-	case errors.Is(err, arr.ErrAccessDenied):
+	case errors.Is(err, ErrArrAccessDenied):
 		return Result{
 			Status: Fail, Code: CodeArrKeyRejected,
 			Detail: message(i18n.KeyDoctorArrKeyRejected), Hint: message(i18n.KeyDoctorArrKeyRejectedHint),

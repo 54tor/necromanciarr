@@ -10,7 +10,6 @@ import (
 
 	"golang.org/x/time/rate"
 
-	"necromanciarr/internal/arr"
 	"necromanciarr/internal/config"
 	"necromanciarr/internal/crossseed"
 	"necromanciarr/internal/fsys"
@@ -97,10 +96,10 @@ func wireRegistry(ctx context.Context, settings config.Config, openedStore *stor
 	mapper := linker.NewMapper(settings.PathRules)
 	stages := pipeline.Deps{
 		Store: openedStore, ScanRoot: pipeline.LibraryScanner(openedStore, registry), LibraryRoots: settings.LibraryRoots,
-		Registry:   registry,
-		ArrSources: arrSources(settings), Mapper: mapper, ClientMapper: mapper,
-		ReadLimiter: rate.NewLimiter(rate.Limit(settings.ReadBytesPerSecond), readBurstBytes),
-		ReadBudget:  settings.TieBreakReadBytes, PartialMaxMissingPercent: &settings.PartialMaxMissingPercent,
+		Registry:     registry,
+		ClientMapper: mapper,
+		ReadLimiter:  rate.NewLimiter(rate.Limit(settings.ReadBytesPerSecond), readBurstBytes),
+		ReadBudget:   settings.TieBreakReadBytes, PartialMaxMissingPercent: &settings.PartialMaxMissingPercent,
 		LinkDirs: settings.LinkDirs, LinkKinds: linkKinds, Category: settings.LinkCategory,
 		Tags: settings.SeedTags, SkipRecheck: settings.SkipRecheck,
 	}
@@ -172,14 +171,6 @@ func linkKindsOf(linkType string) ([]linker.Kind, error) {
 		return nil, fmt.Errorf("app: linkType %q is not a link kind", linkType)
 	}
 	return []linker.Kind{kind}, nil
-}
-
-func arrSources(settings config.Config) []pipeline.ItemsSource {
-	var sources []pipeline.ItemsSource
-	for _, service := range slices.Concat(settings.Radarr, settings.Sonarr) {
-		sources = append(sources, arr.New(service.Kind, service.BaseURL, service.APIKey, arr.WithBasicAuth(service.User, service.Password)))
-	}
-	return sources
 }
 
 // wireSources bâtit la chaîne de sources : le fournisseur (libraryApi) d'abord, puis les indexeurs Torznab dans l'ordre
