@@ -75,26 +75,26 @@ func TestConfig_priorityCliEnvStoredImportedDefaults(t *testing.T) {
 
 func TestConfig_storedValuesOverrideCrossSeedValues(t *testing.T) {
 	crossSeedPath := writeCrossSeedJS(t, `module.exports = {
-		radarr: ["http://imported.example.com:7878?apikey=imported"],
+		torrentClients: ["qbittorrent:http://imported.example.com:8080"],
 		linkCategory: "imported-category",
 		skipRecheck: true,
 	};`)
 	reader := storedFromJSON(t, `{"linkCategory": "json-category", "skipRecheck": false}`)
-	replacement := Element{"url": "http://json.example.com:7878", "apiKey": "json"}
-	reader.overrides = []store.ConfigOverride{{List: "radarr", ItemID: "http://imported.example.com:7878", Value: mustMarshal(t, replacement)}}
+	replacement := Element{"type": "qbittorrent", "url": "http://json.example.com:8080", "password": "json"}
+	reader.overrides = []store.ConfigOverride{{List: "torrentClients", ItemID: "http://imported.example.com:8080", Value: mustMarshal(t, replacement)}}
 
 	loadedConfig, err := LoadWith(nil, lookupFrom(map[string]string{envCrossSeedConfig: crossSeedPath}), t.TempDir(), openFake(reader))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if len(loadedConfig.Radarr) != 1 || loadedConfig.Radarr[0].BaseURL != "http://json.example.com:7878" {
-		t.Fatalf("gotValue %v, expectedValue the stored radarr", loadedConfig.Radarr)
+	if len(loadedConfig.TorrentClients) != 1 || loadedConfig.TorrentClients[0].BaseURL != "http://json.example.com:8080" {
+		t.Fatalf("gotValue %v, expectedValue the stored client", loadedConfig.TorrentClients)
 	}
 	if loadedConfig.LinkCategory != "json-category" || loadedConfig.SkipRecheck {
 		t.Fatalf("gotValue %q %v, expectedValue json-category false", loadedConfig.LinkCategory, loadedConfig.SkipRecheck)
 	}
-	if valeurObtenue := elementOrigins(loadedConfig, listRadarr); !slices.Equal(valeurObtenue, []string{originOverride}) {
+	if valeurObtenue := elementOrigins(loadedConfig, listTorrentClients); !slices.Equal(valeurObtenue, []string{originOverride}) {
 		t.Fatalf("valeurObtenue %v, valeurAttendue [%s]", valeurObtenue, originOverride)
 	}
 }
@@ -102,27 +102,27 @@ func TestConfig_storedValuesOverrideCrossSeedValues(t *testing.T) {
 func TestConfig_listsAreMergedPerElement(t *testing.T) {
 	importedLinks := absPath("home", "u", "imported-links")
 	crossSeedPath := writeCrossSeedJS(t, `module.exports = {
-		sonarr: ["http://first.example.com:8989?apikey=a", "http://second.example.com:8989?apikey=b"],
+		torrentClients: ["qbittorrent:http://first.example.com:8080", "qbittorrent:http://second.example.com:8080"],
 		linkDirs: ["`+jsonText(importedLinks)+`"],
 	};`)
-	reader := storedFromJSON(t, `{"sonarr": ["http://json.example.com:8989?apikey=c"]}`)
+	reader := storedFromJSON(t, `{"torrentClients": ["qbittorrent:http://json.example.com:8080"]}`)
 	reader.overrides = append(reader.overrides,
-		store.ConfigOverride{List: "sonarr", ItemID: "http://first.example.com:8989", Deleted: true},
-		store.ConfigOverride{List: "sonarr", ItemID: "http://second.example.com:8989", Deleted: true})
+		store.ConfigOverride{List: "torrentClients", ItemID: "http://first.example.com:8080", Deleted: true},
+		store.ConfigOverride{List: "torrentClients", ItemID: "http://second.example.com:8080", Deleted: true})
 
 	loadedConfig, err := LoadWith(nil, lookupFrom(map[string]string{envCrossSeedConfig: crossSeedPath}), t.TempDir(), openFake(reader))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if len(loadedConfig.Sonarr) != 1 || loadedConfig.Sonarr[0].BaseURL != "http://json.example.com:8989" {
-		t.Fatalf("gotValue %v, expectedValue only the stored sonarr", loadedConfig.Sonarr)
+	if len(loadedConfig.TorrentClients) != 1 || loadedConfig.TorrentClients[0].BaseURL != "http://json.example.com:8080" {
+		t.Fatalf("gotValue %v, expectedValue only the stored client", loadedConfig.TorrentClients)
 	}
 	if !slices.Equal(loadedConfig.LinkDirs, []string{importedLinks}) {
 		t.Fatalf("an untouched list keeps the imported elements: gotValue %v", loadedConfig.LinkDirs)
 	}
 	valeurAttendue := map[string][]string{
-		listRadarr: nil, listSonarr: {originAdded}, listTorrentClients: nil, listLinkDirs: {originCrossSeed},
+		listTorrentClients: {originAdded}, listLinkDirs: {originCrossSeed},
 	}
 	for list, originesAttendues := range valeurAttendue {
 		if valeurObtenue := elementOrigins(loadedConfig, list); !slices.Equal(valeurObtenue, originesAttendues) {
@@ -207,12 +207,11 @@ func TestConfig_invalidImportedServiceNamesCrossSeedSource(t *testing.T) {
 
 func TestConfig_redactsImportedCredentials(t *testing.T) {
 	crossSeedPath := writeCrossSeedJS(t, `module.exports = {
-		radarr: ["http://example.com:7878/?apikey=" + process.env.RADARR_KEY],
 		torrentClients: ["qbittorrent:http://alice:secret-qbit@example.com:8080"],
 		port: 2468,
 		apiKey: "secret-cross-seed",
 	};`)
-	environment := map[string]string{"RADARR_KEY": "secret-radarr", envCrossSeedConfig: crossSeedPath}
+	environment := map[string]string{envCrossSeedConfig: crossSeedPath}
 	loadedConfig := mustLoad(t, nil, environment, t.TempDir())
 
 	for _, rendering := range renderingsOf(t, loadedConfig) {

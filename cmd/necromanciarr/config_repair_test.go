@@ -59,10 +59,10 @@ func TestConfigCommand_unsetRepairsAnInvalidStoredSetting(t *testing.T) {
 func TestConfigCommand_itemDeleteRepairsAnInvalidStoredItem(t *testing.T) {
 	useEnvironment(t, nil)
 	configDir := writeDoctorConfig(t, `{}`)
-	broken := store.ConfigOverride{List: "radarr", ItemID: testRadarrURL, Value: []byte(`{"url": 5}`)}
+	broken := store.ConfigOverride{List: "torrentClients", ItemID: testClientURL, Value: []byte(`{"url": 5}`)}
 	writeStoredRows(t, configDir, "", &broken)
 
-	repaired := runCli(t, configDir, "config", "item", "delete", "radarr", testRadarrURL)
+	repaired := runCli(t, configDir, "config", "item", "delete", "torrentClients", testClientURL)
 	_, reloadErr := loadConfig([]string{"--config-dir", configDir})
 
 	if repaired.exitCode != successExitCode || reloadErr != nil {

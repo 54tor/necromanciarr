@@ -17,16 +17,6 @@ const (
 	errInvalidURLFormat = "%s: invalid url (expected http(s)://host[:port])"
 )
 
-// ArrService décrit une instance Radarr ou Sonarr ; BaseURL (schéma, hôte, chemin) ne porte ni clé d'API ni identifiants.
-// User et Password servent à un proxy inverse en authentification basique.
-type ArrService struct {
-	Kind     string
-	BaseURL  string
-	User     string
-	Password string
-	APIKey   string
-}
-
 // TorrentClient décrit un client torrent ; BaseURL ne contient plus les identifiants.
 type TorrentClient struct {
 	Type     string
@@ -34,27 +24,6 @@ type TorrentClient struct {
 	BaseURL  string
 	User     string
 	Password string
-}
-
-// ParseArrService lit une chaîne `http://hote:7878?apikey=…` ; la clé est extraite de l'URL.
-// Les erreurs ne reprennent jamais la chaîne brute, qui porte la clé.
-func ParseArrService(kind, raw string) (ArrService, error) {
-	parsedURL, err := parseHTTPURL(raw)
-	if err != nil {
-		return ArrService{}, fmt.Errorf(errInvalidURLFormat, kind)
-	}
-	query := parsedURL.Query()
-	for parameterName := range query {
-		if parameterName != apiKeyQueryParam {
-			return ArrService{}, fmt.Errorf("%s: unsupported query parameter %q (only %s is allowed)", kind, parameterName, apiKeyQueryParam)
-		}
-	}
-	apiKey := query.Get(apiKeyQueryParam)
-	if apiKey == "" {
-		return ArrService{}, fmt.Errorf("%s: missing %s query parameter", kind, apiKeyQueryParam)
-	}
-	user, password := splitUserInfo(parsedURL)
-	return ArrService{Kind: kind, BaseURL: baseURLOf(parsedURL), User: user, Password: password, APIKey: apiKey}, nil
 }
 
 func splitUserInfo(parsedURL *url.URL) (user, password string) {
@@ -108,18 +77,6 @@ func parseHTTPURL(raw string) (*url.URL, error) {
 	return parsedURL, nil
 }
 
-// redacted renvoie une copie dont la clé d'API est masquée.
-func (service ArrService) redacted() ArrService {
-	service.BaseURL = redactProxyKey(service.BaseURL)
-	if service.APIKey != "" {
-		service.APIKey = redactedMark
-	}
-	if service.Password != "" {
-		service.Password = redactedMark
-	}
-	return service
-}
-
 // redacted renvoie une copie dont le mot de passe est masqué.
 func (client TorrentClient) redacted() TorrentClient {
 	client.BaseURL = redactProxyKey(client.BaseURL)
@@ -130,16 +87,8 @@ func (client TorrentClient) redacted() TorrentClient {
 }
 
 type (
-	plainArrService    ArrService
 	plainTorrentClient TorrentClient
-	jsonArrService     struct {
-		Kind     string `json:"kind"`
-		BaseURL  string `json:"baseUrl"`
-		User     string `json:"user"`
-		Password string `json:"password"`
-		APIKey   string `json:"apiKey"`
-	}
-	jsonTorrentClient struct {
+	jsonTorrentClient  struct {
 		Type     string `json:"type"`
 		ReadOnly bool   `json:"readOnly"`
 		BaseURL  string `json:"baseUrl"`
@@ -147,22 +96,6 @@ type (
 		Password string `json:"password"`
 	}
 )
-
-// String masque la clé d'API pour %v, %+v et %s.
-func (service ArrService) String() string {
-	return fmt.Sprintf("%+v", plainArrService(service.redacted()))
-}
-
-// GoString masque la clé d'API pour %#v.
-func (service ArrService) GoString() string { return service.String() }
-
-// LogValue masque la clé d'API dans les journaux slog.
-func (service ArrService) LogValue() slog.Value { return slog.StringValue(service.String()) }
-
-// MarshalJSON masque la clé d'API : toute sérialisation est destinée à l'affichage.
-func (service ArrService) MarshalJSON() ([]byte, error) {
-	return json.Marshal(jsonArrService(service.redacted()))
-}
 
 // String masque le mot de passe pour %v, %+v et %s.
 func (client TorrentClient) String() string {

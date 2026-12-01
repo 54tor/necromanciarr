@@ -49,10 +49,8 @@ func exampleEnvironment() map[string]string {
 	}
 }
 
-func TestLoadConfigJS_readsArrClientsAndLinkSettings(t *testing.T) {
+func TestLoadConfigJS_readsClientsAndLinkSettingsAndIgnoresRadarrAndSonarr(t *testing.T) {
 	expectedValue := Imported{
-		Radarr:         []string{"http://example.com:7878/?apikey=secret-radarr"},
-		Sonarr:         []string{"http://example.com:8989/?apikey=secret-sonarr"},
 		TorrentClients: []string{"qbittorrent:http://alice:secret-qbit@example.com:8080"},
 		LinkDirs:       []string{"/home/u/data/cross-seed-links"},
 		LinkType:       "hardlink",
@@ -69,9 +67,14 @@ func TestLoadConfigJS_readsArrClientsAndLinkSettings(t *testing.T) {
 	if fmt.Sprint(plainImported(gotComparable)) != fmt.Sprint(plainImported(expectedValue)) {
 		t.Fatalf("gotValue %+v, expectedValue %+v", plainImported(gotComparable), plainImported(expectedValue))
 	}
-	expectedImportedKeys := []string{"apiKey", "linkCategory", "linkDirs", "linkType", "port", "radarr", "skipRecheck", "sonarr", "torrentClients"}
+	expectedImportedKeys := []string{"apiKey", "linkCategory", "linkDirs", "linkType", "port", "skipRecheck", "torrentClients"}
 	if !slices.Equal(gotValue.ImportedKeys, expectedImportedKeys) {
 		t.Fatalf("gotValue %v, expectedValue %v", gotValue.ImportedKeys, expectedImportedKeys)
+	}
+	for _, retiredKey := range []string{"radarr", "sonarr"} {
+		if !slices.Contains(gotValue.IgnoredKeys, retiredKey) {
+			t.Fatalf("gotValue %v, expectedValue to ignore %q", gotValue.IgnoredKeys, retiredKey)
+		}
 	}
 }
 
@@ -153,7 +156,7 @@ func TestLoadConfigJS_stopsInfiniteLoop(t *testing.T) {
 }
 
 func TestLoadConfigJS_infiniteLoopIsInterrupted(t *testing.T) {
-	path := writeConfigJS(t, `module.exports = { get radarr() { while (true) {} } };`)
+	path := writeConfigJS(t, `module.exports = { get host() { while (true) {} } };`)
 	startedAt := time.Now()
 
 	_, err := LoadConfigJS(context.Background(), path, lookupFrom(nil))
@@ -229,7 +232,6 @@ func TestLoadConfigJS_exportsAliasIsRead(t *testing.T) {
 
 func TestLoadConfigJS_wrongTypeNamesTheKey(t *testing.T) {
 	cases := map[string]string{
-		"radarr":         `radarr: "http://example.com:7878?apikey=secret-radarr"`,
 		"torrentClients": `torrentClients: ["qbittorrent:http://example.com", 3]`,
 		"skipRecheck":    `skipRecheck: "secret-yes"`,
 		"port":           `port: 24.5`,
@@ -282,8 +284,8 @@ func TestLoadConfigJS_ignoresSearchRulesAndReportsTheirNames(t *testing.T) {
 	expectedValue := []string{
 		"action", "autoResumeMaxDownload", "blockList", "dataDirs", "delay", "duplicateCategories", "excludeOlder",
 		"excludeRecentSearch", "flatLinking", "fuzzySizeThreshold", "host", "ignoreNonRelevantFilesToResume",
-		"includeNonVideos", "includeSingleEpisodes", "matchMode", "maxDataDepth", "notificationWebhookUrls", "outputDir",
-		"rssCadence", "searchCadence", "seasonFromEpisodes", "torznab", "useClientTorrents",
+		"includeNonVideos", "includeSingleEpisodes", "matchMode", "maxDataDepth", "notificationWebhookUrls", "outputDir", "radarr",
+		"rssCadence", "searchCadence", "seasonFromEpisodes", "sonarr", "torznab", "useClientTorrents",
 	}
 
 	imported := mustLoadConfigJS(t, exampleConfigPath, exampleEnvironment())
@@ -386,7 +388,7 @@ func TestImported_redactionFailsClosedOnAmbiguousUserinfo(t *testing.T) {
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.raw, func(t *testing.T) {
-			imported := Imported{TorrentClients: []string{testCase.raw}, Radarr: []string{testCase.raw}}
+			imported := Imported{TorrentClients: []string{testCase.raw}}
 			directJSON, err := json.Marshal(imported)
 			if err != nil {
 				t.Fatal(err)

@@ -79,7 +79,6 @@ func writeStageResult(writer io.Writer, translator i18n.Translator, result pipel
 		labelKey i18n.Key
 		value    int
 	}{
-		{i18n.KeyCLICounterUnidentified, result.UnidentifiedFiles},
 		{i18n.KeyCLICounterCreated, result.CandidatesCreated},
 		{i18n.KeyCLICounterUpdated, result.CandidatesUpdated},
 		{i18n.KeyCLICounterUnchanged, result.CandidatesUnchanged},
@@ -103,9 +102,6 @@ func writeStageResult(writer io.Writer, translator i18n.Translator, result pipel
 	for _, reason := range slices.Sorted(maps.Keys(result.Reasons)) {
 		_, _ = fmt.Fprintln(writer, "  "+translator.Text(i18n.KeyCLIStageReason, textParams(
 			"reason", reason, "label", translator.ReasonLabel(reason), "count", strconv.Itoa(result.Reasons[reason]))))
-	}
-	if len(result.UnidentifiedSamples) > 0 {
-		_, _ = fmt.Fprintln(writer, "  "+translator.Text(i18n.KeyCLIStageSamples, textParams("samples", strings.Join(result.UnidentifiedSamples, ", "))))
 	}
 }
 

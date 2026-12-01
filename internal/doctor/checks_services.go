@@ -3,54 +3,14 @@ package doctor
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strconv"
 	"strings"
 
 	"necromanciarr/internal/config"
 	"necromanciarr/internal/crossseed"
-	"necromanciarr/internal/httpsafe"
 	"necromanciarr/internal/i18n"
 	"necromanciarr/internal/qbit"
 )
-
-func newArrPinger(service config.ArrService) Pinger {
-	return arrPinger{service: service, client: httpsafe.NewClient(arrPingTimeout)}
-}
-
-// arrChecks crée un contrôle par instance, identifié « arr:<kind>:<rang dans la liste du kind> ».
-func arrChecks(settings config.Config, deps Deps) []Check {
-	var checks []Check
-	for _, services := range [][]config.ArrService{settings.Radarr, settings.Sonarr} {
-		for serviceIndex, service := range services {
-			checks = append(checks, Check{
-				ID:          fmt.Sprintf("arr:%s:%d", service.Kind, serviceIndex),
-				TitleKey:    i18n.KeyDoctorTitleArr,
-				TitleParams: map[string]string{"kind": service.Kind, "index": strconv.Itoa(serviceIndex)},
-				Run:         func(ctx context.Context) Result { return CheckArrService(ctx, service, deps) },
-			})
-		}
-	}
-	return checks
-}
-
-// CheckArrService teste une instance Radarr ou Sonarr, déjà enregistrée ou candidate.
-func CheckArrService(ctx context.Context, service config.ArrService, deps Deps) Result {
-	err := deps.withDefaults().NewPinger(service).Ping(ctx)
-	hint := message(i18n.KeyDoctorArrCheckURLHint)
-	switch {
-	case err == nil:
-		return Result{Status: OK, Code: CodeOK, Detail: message(i18n.KeyDoctorArrOK)}
-	case errors.Is(err, ErrArrAccessDenied):
-		return Result{
-			Status: Fail, Code: CodeArrKeyRejected,
-			Detail: message(i18n.KeyDoctorArrKeyRejected), Hint: message(i18n.KeyDoctorArrKeyRejectedHint),
-		}
-	case errors.Is(err, context.DeadlineExceeded):
-		return Result{Status: Fail, Code: CodeArrTimeout, Detail: message(i18n.KeyDoctorArrTimeout), Hint: hint}
-	}
-	return Result{Status: Fail, Code: CodeArrUnreachable, Detail: message(i18n.KeyDoctorArrUnreachable, "error", err.Error()), Hint: hint}
-}
 
 // CheckTorrentClient teste un seul client torrent, déjà enregistré ou candidat.
 func CheckTorrentClient(ctx context.Context, client config.TorrentClient, deps Deps) Result {

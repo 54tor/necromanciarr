@@ -18,9 +18,9 @@ import (
 
 const (
 	configEditSecretKey   = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
-	configEditRadarrURL   = "http://radarr.example.com:7878"
-	configEditRadarrKey   = "fake-radarr-key-0000"
-	configEditOtherKey    = "fake-radarr-key-1111"
+	configEditClientURL   = "http://qbit.example.com:8080"
+	configEditClientKey   = "fake-client-pass-0000"
+	configEditOtherKey    = "fake-client-pass-1111"
 	configEditDatabaseRel = "necromanciarr.db"
 )
 
@@ -116,29 +116,33 @@ func (fixture configEditFixture) putSealedRow(t *testing.T, list, itemID string,
 	}
 }
 
-func radarrElement(apiKey any) map[string]any {
-	return map[string]any{"url": configEditRadarrURL, "apiKey": apiKey}
+func clientElement(password any) map[string]any {
+	return map[string]any{"type": "qbittorrent", "url": configEditClientURL, "password": password}
 }
 
-func upstreamRadarrJS() string {
-	return `module.exports = { radarr: ["` + configEditRadarrURL + `?apikey=` + configEditRadarrKey + `"] };`
+func clientElementWithoutSecret() map[string]any {
+	return map[string]any{"type": "qbittorrent", "url": configEditClientURL}
+}
+
+func upstreamClientJS() string {
+	return `module.exports = { torrentClients: ["qbittorrent:http://alice:` + configEditClientKey + `@qbit.example.com:8080"] };`
 }
 
 func TestPutItem_storesSecretSealedAndNeverReturnsIt(t *testing.T) {
 	fixture := newConfigEditFixture(t, withSecretKey(map[string]string{}), "")
 	ctx := context.Background()
 
-	if err := fixture.service.PutItem(ctx, "radarr", "", radarrElement(configEditRadarrKey)); err != nil {
+	if err := fixture.service.PutItem(ctx, "torrentClients", "", clientElement(configEditClientKey)); err != nil {
 		t.Fatal(err)
 	}
 
 	overrides := fixture.overrides(t)
-	if len(overrides) != 1 || strings.Contains(string(overrides[0].Value), configEditRadarrKey) ||
+	if len(overrides) != 1 || strings.Contains(string(overrides[0].Value), configEditClientKey) ||
 		!strings.Contains(string(overrides[0].Value), "sealed:v1:") {
 		t.Fatalf("valeurObtenue %d rows %+v, valeurAttendue one sealed row", len(overrides), overrides)
 	}
-	valeurObtenue := fixture.reload(t).Radarr[0].APIKey
-	if valeurObtenue != configEditRadarrKey {
+	valeurObtenue := fixture.reload(t).TorrentClients[0].Password
+	if valeurObtenue != configEditClientKey {
 		t.Fatalf("valeurObtenue %q, valeurAttendue the stored key read back by the loader", valeurObtenue)
 	}
 	view, err := fixture.service.ConfigView(ctx)
@@ -146,19 +150,19 @@ func TestPutItem_storesSecretSealedAndNeverReturnsIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	encodedView, _ := json.Marshal(view)
-	if strings.Contains(string(encodedView), configEditRadarrKey) || strings.Contains(string(encodedView), "sealed:v1:") {
+	if strings.Contains(string(encodedView), configEditClientKey) || strings.Contains(string(encodedView), "sealed:v1:") {
 		t.Fatalf("valeurObtenue %s, valeurAttendue a view without any secret", encodedView)
 	}
-	item := view.Lists["radarr"][0]
-	if value, present := item.Element["apiKey"]; !present || value != nil || item.Origin != string(config.OriginAdded) {
-		t.Fatalf("valeurObtenue %+v, valeurAttendue an added item whose apiKey is present and hidden", item)
+	item := view.Lists["torrentClients"][0]
+	if value, present := item.Element["password"]; !present || value != nil || item.Origin != string(config.OriginAdded) {
+		t.Fatalf("valeurObtenue %+v, valeurAttendue an added item whose password is present and hidden", item)
 	}
 }
 
 func TestPutItem_withoutSecretKeyRejectsASecret(t *testing.T) {
 	fixture := newConfigEditFixture(t, map[string]string{}, "")
 
-	err := fixture.service.PutItem(context.Background(), "radarr", "", radarrElement(configEditRadarrKey))
+	err := fixture.service.PutItem(context.Background(), "torrentClients", "", clientElement(configEditClientKey))
 
 	if !errors.Is(err, config.ErrSecretKeyMissing) || len(fixture.overrides(t)) != 0 {
 		t.Fatalf("valeurObtenue %v and %d rows, valeurAttendue ErrSecretKeyMissing and nothing written", err, len(fixture.overrides(t)))
@@ -168,17 +172,17 @@ func TestPutItem_withoutSecretKeyRejectsASecret(t *testing.T) {
 func TestPutItem_keepsTheStoredSecretWhenTheFieldIsOmitted(t *testing.T) {
 	fixture := newConfigEditFixture(t, withSecretKey(map[string]string{}), "")
 	ctx := context.Background()
-	if err := fixture.service.PutItem(ctx, "radarr", "", radarrElement(configEditRadarrKey)); err != nil {
+	if err := fixture.service.PutItem(ctx, "torrentClients", "", clientElement(configEditClientKey)); err != nil {
 		t.Fatal(err)
 	}
 	itemID := fixture.overrides(t)[0].ItemID
 
-	for _, element := range []map[string]any{{"url": configEditRadarrURL}, radarrElement(nil)} {
-		if err := fixture.service.PutItem(ctx, "radarr", itemID, element); err != nil {
+	for _, element := range []map[string]any{clientElementWithoutSecret(), clientElement(nil)} {
+		if err := fixture.service.PutItem(ctx, "torrentClients", itemID, element); err != nil {
 			t.Fatal(err)
 		}
 
-		valeurAttendue, valeurObtenue := configEditRadarrKey, fixture.reload(t).Radarr[0].APIKey
+		valeurAttendue, valeurObtenue := configEditClientKey, fixture.reload(t).TorrentClients[0].Password
 		if valeurObtenue != valeurAttendue {
 			t.Fatalf("element %v: valeurObtenue %q, valeurAttendue the stored key kept", element, valeurObtenue)
 		}
@@ -188,13 +192,13 @@ func TestPutItem_keepsTheStoredSecretWhenTheFieldIsOmitted(t *testing.T) {
 func TestPutItem_refusesToCarryASecretToANewDestination(t *testing.T) {
 	fixture := newConfigEditFixture(t, withSecretKey(map[string]string{}), "")
 	ctx := context.Background()
-	if err := fixture.service.PutItem(ctx, "radarr", "", radarrElement(configEditRadarrKey)); err != nil {
+	if err := fixture.service.PutItem(ctx, "torrentClients", "", clientElement(configEditClientKey)); err != nil {
 		t.Fatal(err)
 	}
 	itemID := fixture.overrides(t)[0].ItemID
 	storedBefore := string(fixture.overrides(t)[0].Value)
 
-	err := fixture.service.PutItem(ctx, "radarr", itemID, map[string]any{"url": "http://other.example.com:7878"})
+	err := fixture.service.PutItem(ctx, "torrentClients", itemID, map[string]any{"type": "qbittorrent", "url": "http://other.example.com:8080"})
 
 	if !errors.Is(err, config.ErrUsage) || string(fixture.overrides(t)[0].Value) != storedBefore {
 		t.Fatalf("valeurObtenue %v, valeurAttendue a usage error and the stored item unchanged", err)
@@ -209,8 +213,8 @@ func TestPutItem_invalidElementWritesNothing(t *testing.T) {
 		fieldName string
 	}{
 		{"torznab", map[string]any{"url": "https://indexer.example.com/api", "apiKey": "fake"}, "name"},
-		{"radarr", map[string]any{"url": "${RADARR_URL}", "apiKey": "fake"}, "radarr.url"},
-		{"radarr", map[string]any{"url": "ftp://radarr.example.com", "apiKey": "fake"}, "radarr"},
+		{"torrentClients", map[string]any{"type": "qbittorrent", "url": "${QBIT_URL}", "password": "fake"}, "torrentClients.url"},
+		{"torrentClients", map[string]any{"type": "qbittorrent", "url": "ftp://qbit.example.com", "password": "fake"}, "torrentClients"},
 		{"unknownList", map[string]any{"path": "/srv/links"}, "unknownList"},
 	}
 	for _, testCase := range cases {
@@ -239,7 +243,6 @@ func TestPutItem_refusesAVariableReferenceInEveryList(t *testing.T) {
 		}, "fsProviders.password"},
 		{"torznab", map[string]any{"name": "indexer", "url": "https://indexer.example.com/api?apikey=" + secretReference}, "torznab.url"},
 		{"trackers", map[string]any{"key": "tracker-a", "announce": []any{"https://tracker-a.example.com/" + secretReference}}, "trackers.announce"},
-		{"sonarr", map[string]any{"url": "http://sonarr.example.com:8989", "apiKey": secretReference}, "sonarr.apiKey"},
 		{"torrentClients", map[string]any{"type": "qbittorrent", "url": "http://qbit.example.com:8080", "password": secretReference}, "torrentClients.password"},
 		{"linkDirs", map[string]any{"path": "/srv/" + secretReference}, "linkDirs.path"},
 	}
@@ -256,9 +259,9 @@ func TestPutItem_refusesAVariableReferenceInEveryList(t *testing.T) {
 }
 
 func TestDeleteItem_onUpstreamElementWritesADeletedMarker(t *testing.T) {
-	fixture := newConfigEditFixture(t, withSecretKey(map[string]string{}), upstreamRadarrJS())
+	fixture := newConfigEditFixture(t, withSecretKey(map[string]string{}), upstreamClientJS())
 
-	if err := fixture.service.DeleteItem(context.Background(), "radarr", configEditRadarrURL); err != nil {
+	if err := fixture.service.DeleteItem(context.Background(), "torrentClients", configEditClientURL); err != nil {
 		t.Fatal(err)
 	}
 
@@ -266,8 +269,8 @@ func TestDeleteItem_onUpstreamElementWritesADeletedMarker(t *testing.T) {
 	if len(overrides) != 1 || !overrides[0].Deleted || overrides[0].UpstreamFingerprint == "" {
 		t.Fatalf("valeurObtenue %+v, valeurAttendue one deleted marker with the upstream fingerprint", overrides)
 	}
-	if radarrCount := len(fixture.reload(t).Radarr); radarrCount != 0 {
-		t.Fatalf("valeurObtenue %d radarr, valeurAttendue the upstream element hidden", radarrCount)
+	if clientCount := len(fixture.reload(t).TorrentClients); clientCount != 0 {
+		t.Fatalf("valeurObtenue %d clients, valeurAttendue the upstream element hidden", clientCount)
 	}
 }
 
@@ -288,34 +291,34 @@ func TestDeleteItem_onAddedElementRemovesTheRow(t *testing.T) {
 }
 
 func TestUnsetItem_restoresTheUpstreamValue(t *testing.T) {
-	fixture := newConfigEditFixture(t, withSecretKey(map[string]string{}), upstreamRadarrJS())
+	fixture := newConfigEditFixture(t, withSecretKey(map[string]string{}), upstreamClientJS())
 	ctx := context.Background()
-	if err := fixture.service.PutItem(ctx, "radarr", configEditRadarrURL, radarrElement(configEditOtherKey)); err != nil {
+	if err := fixture.service.PutItem(ctx, "torrentClients", configEditClientURL, clientElement(configEditOtherKey)); err != nil {
 		t.Fatal(err)
 	}
-	if overrides := fixture.overrides(t); overrides[0].UpstreamFingerprint == "" || fixture.reload(t).Radarr[0].APIKey != configEditOtherKey {
+	if overrides := fixture.overrides(t); overrides[0].UpstreamFingerprint == "" || fixture.reload(t).TorrentClients[0].Password != configEditOtherKey {
 		t.Fatalf("valeurObtenue %+v, valeurAttendue an override with the upstream fingerprint", overrides)
 	}
 
-	if err := fixture.service.UnsetItem(ctx, "radarr", configEditRadarrURL); err != nil {
+	if err := fixture.service.UnsetItem(ctx, "torrentClients", configEditClientURL); err != nil {
 		t.Fatal(err)
 	}
 
-	valeurAttendue, valeurObtenue := configEditRadarrKey, fixture.reload(t).Radarr[0].APIKey
+	valeurAttendue, valeurObtenue := configEditClientKey, fixture.reload(t).TorrentClients[0].Password
 	if valeurObtenue != valeurAttendue || len(fixture.overrides(t)) != 0 {
 		t.Fatalf("valeurObtenue %q, valeurAttendue the cross-seed key back and no row", valeurObtenue)
 	}
 }
 
 func TestPutItem_omittedSecretOfAnUpstreamElementKeepsTheUpstreamValue(t *testing.T) {
-	fixture := newConfigEditFixture(t, withSecretKey(map[string]string{}), upstreamRadarrJS())
+	fixture := newConfigEditFixture(t, withSecretKey(map[string]string{}), upstreamClientJS())
 
-	if err := fixture.service.PutItem(context.Background(), "radarr", configEditRadarrURL, map[string]any{"url": configEditRadarrURL}); err != nil {
+	if err := fixture.service.PutItem(context.Background(), "torrentClients", configEditClientURL, clientElementWithoutSecret()); err != nil {
 		t.Fatal(err)
 	}
 
-	valeurAttendue, valeurObtenue := configEditRadarrKey, fixture.reload(t).Radarr[0].APIKey
-	if valeurObtenue != valeurAttendue || strings.Contains(string(fixture.overrides(t)[0].Value), configEditRadarrKey) {
+	valeurAttendue, valeurObtenue := configEditClientKey, fixture.reload(t).TorrentClients[0].Password
+	if valeurObtenue != valeurAttendue || strings.Contains(string(fixture.overrides(t)[0].Value), configEditClientKey) {
 		t.Fatalf("valeurObtenue %q, valeurAttendue the upstream key kept, sealed", valeurObtenue)
 	}
 }
@@ -453,12 +456,12 @@ func TestUnsetItem_refusesAnUnknownListWithoutRow(t *testing.T) {
 func TestPutItem_refusesAnItemIDThatIsNotAnEndpoint(t *testing.T) {
 	fixture := newConfigEditFixture(t, withSecretKey(map[string]string{}), "")
 	refusedIDs := []string{
-		configEditRadarrURL + "/api/dummy-proxy-key-0000",
-		"http://alice:dummy-pass-0000@radarr.example.com:7878",
-		configEditRadarrURL + "?apikey=dummy-key-0000",
+		configEditClientURL + "/api/dummy-proxy-key-0000",
+		"http://alice:dummy-pass-0000@qbit.example.com:8080",
+		configEditClientURL + "?token=dummy-key-0000",
 	}
 	for _, refusedID := range refusedIDs {
-		err := fixture.service.PutItem(context.Background(), "radarr", refusedID, radarrElement(configEditRadarrKey))
+		err := fixture.service.PutItem(context.Background(), "torrentClients", refusedID, clientElement(configEditClientKey))
 
 		if !errors.Is(err, config.ErrUsage) || strings.Contains(err.Error(), "dummy") {
 			t.Errorf("valeurObtenue %v, valeurAttendue un refus d'usage sans l'identifiant", err)
@@ -474,8 +477,8 @@ func TestPutItem_acceptsAnEndpointItemIDWithItsCollisionSuffix(t *testing.T) {
 	ctx := context.Background()
 	valeurAttendue := 2
 
-	for _, acceptedID := range []string{configEditRadarrURL, configEditRadarrURL + "#2"} {
-		if err := fixture.service.PutItem(ctx, "radarr", acceptedID, radarrElement(configEditRadarrKey)); err != nil {
+	for _, acceptedID := range []string{configEditClientURL, configEditClientURL + "#2"} {
+		if err := fixture.service.PutItem(ctx, "torrentClients", acceptedID, clientElement(configEditClientKey)); err != nil {
 			t.Fatalf("%s: %v", acceptedID, err)
 		}
 	}
@@ -488,10 +491,10 @@ func TestPutItem_acceptsAnEndpointItemIDWithItsCollisionSuffix(t *testing.T) {
 func TestPutItem_editsALegacyStoredItemID(t *testing.T) {
 	fixture := newConfigEditFixture(t, withSecretKey(map[string]string{}), "")
 	ctx := context.Background()
-	legacyID := configEditRadarrURL + "/legacy"
-	fixture.putSealedRow(t, "radarr", legacyID, radarrElement(configEditRadarrKey))
+	legacyID := configEditClientURL + "/legacy"
+	fixture.putSealedRow(t, "torrentClients", legacyID, clientElement(configEditClientKey))
 
-	err := fixture.service.PutItem(ctx, "radarr", legacyID, radarrElement(nil))
+	err := fixture.service.PutItem(ctx, "torrentClients", legacyID, clientElement(nil))
 	if err != nil {
 		t.Fatalf("valeurObtenue %v, valeurAttendue l'édition d'une ligne existante acceptée", err)
 	}
@@ -501,22 +504,18 @@ const (
 	configEditProxyKey    = "fake-proxy-key-0000"
 	configEditPassword    = "fake-service-pass-0000"
 	configEditIndexerKey  = "fake-indexer-key-0000"
-	configEditProxiedURL  = "http://radarr.example.com:7476/proxy/{proxyKey}/radarr"
 	configEditIndexerURL  = "https://indexer.example.com/api/v1/12"
 	configEditQbitURL     = "http://qbit.example.com:8080/proxy/{proxyKey}/qbit"
-	configEditSonarrURL   = "http://sonarr.example.com:8989"
 	configEditDestination = "re-enter the secrets when url changes"
 )
 
-func proxiedRadarr() map[string]any {
-	return map[string]any{"url": configEditProxiedURL, "apiKey": configEditRadarrKey, "user": "alice", "password": configEditPassword, "proxyKey": configEditProxyKey}
+func proxiedClient() map[string]any {
+	return map[string]any{"type": "qbittorrent", "url": configEditQbitURL, "user": "alice", "password": configEditPassword, "proxyKey": configEditProxyKey}
 }
 
 func TestPutItem_sealsOnlyTheSecretsAndKeepsTheURLInClear(t *testing.T) {
 	elements := map[string]map[string]any{
-		"radarr":         proxiedRadarr(),
-		"sonarr":         {"url": configEditSonarrURL, "apiKey": configEditRadarrKey, "password": configEditPassword},
-		"torrentClients": {"type": "qbittorrent", "url": configEditQbitURL, "user": "alice", "password": configEditPassword, "proxyKey": configEditProxyKey},
+		"torrentClients": proxiedClient(),
 		"torznab":        {"name": "idx", "url": configEditIndexerURL, "apiKey": configEditIndexerKey},
 	}
 	for list, element := range elements {
@@ -534,7 +533,7 @@ func TestPutItem_sealsOnlyTheSecretsAndKeepsTheURLInClear(t *testing.T) {
 		if valeurObtenue := stored["url"]; valeurObtenue != clearURL {
 			t.Errorf("%s: valeurObtenue url %v, valeurAttendue %q en clair", list, valeurObtenue, clearURL)
 		}
-		for _, secret := range []string{configEditRadarrKey, configEditPassword, configEditProxyKey, configEditIndexerKey} {
+		for _, secret := range []string{configEditPassword, configEditProxyKey, configEditIndexerKey} {
 			if strings.Contains(string(fixture.overrides(t)[0].Value), secret) {
 				t.Errorf("%s: valeurObtenue %s, valeurAttendue aucun secret en clair", list, fixture.overrides(t)[0].Value)
 			}
@@ -546,17 +545,17 @@ func TestPutItem_sealsOnlyTheSecretsAndKeepsTheURLInClear(t *testing.T) {
 func TestPutItem_joinsTheSealedSecretsBackIntoTheLoadedServices(t *testing.T) {
 	fixture := newConfigEditFixture(t, withSecretKey(map[string]string{}), "")
 	ctx := context.Background()
-	if err := fixture.service.PutItem(ctx, "radarr", "", proxiedRadarr()); err != nil {
+	if err := fixture.service.PutItem(ctx, "torrentClients", "", proxiedClient()); err != nil {
 		t.Fatal(err)
 	}
 	if err := fixture.service.PutItem(ctx, "torznab", "", map[string]any{"name": "idx", "url": configEditIndexerURL, "apiKey": configEditIndexerKey}); err != nil {
 		t.Fatal(err)
 	}
-	valeurAttendue := "http://radarr.example.com:7476/proxy/" + configEditProxyKey + "/radarr|" + configEditPassword + "|" +
+	valeurAttendue := "http://qbit.example.com:8080/proxy/" + configEditProxyKey + "/qbit|" + configEditPassword + "|" +
 		configEditIndexerURL + "?apikey=" + configEditIndexerKey
 
 	loaded := fixture.reload(t)
-	valeurObtenue := loaded.Radarr[0].BaseURL + "|" + loaded.Radarr[0].Password + "|" + loaded.Torznab[0].URL
+	valeurObtenue := loaded.TorrentClients[0].BaseURL + "|" + loaded.TorrentClients[0].Password + "|" + loaded.Torznab[0].URL
 
 	if valeurObtenue != valeurAttendue {
 		t.Fatalf("valeurObtenue %q, valeurAttendue %q", valeurObtenue, valeurAttendue)
@@ -565,13 +564,13 @@ func TestPutItem_joinsTheSealedSecretsBackIntoTheLoadedServices(t *testing.T) {
 
 func TestPutItem_refusesASecretWrittenInTheURLWithoutQuotingIt(t *testing.T) {
 	fixture := newConfigEditFixture(t, withSecretKey(map[string]string{}), "")
-	element := map[string]any{"url": "http://radarr.example.com:7476/proxy/" + configEditProxyKey + "/radarr", "apiKey": configEditRadarrKey}
+	element := map[string]any{"type": "qbittorrent", "url": "http://qbit.example.com:8080/proxy/" + configEditProxyKey + "/qbit", "password": configEditPassword}
 
-	err := fixture.service.PutItem(context.Background(), "radarr", "", element)
+	err := fixture.service.PutItem(context.Background(), "torrentClients", "", element)
 
-	if !errors.Is(err, config.ErrUsage) || !strings.Contains(err.Error(), "radarr.url") || strings.Contains(err.Error(), "example.com") ||
+	if !errors.Is(err, config.ErrUsage) || !strings.Contains(err.Error(), "torrentClients.url") || strings.Contains(err.Error(), "example.com") ||
 		strings.Contains(err.Error(), configEditProxyKey) || strings.Contains(err.Error(), "stored ") {
-		t.Fatalf("valeurObtenue %v, valeurAttendue un refus d'écriture nommant radarr.url sans l'url", err)
+		t.Fatalf("valeurObtenue %v, valeurAttendue un refus d'écriture nommant torrentClients.url sans l'url", err)
 	}
 	if rowCount := len(fixture.overrides(t)); rowCount != 0 {
 		t.Fatalf("valeurObtenue %d rows, valeurAttendue rien d'écrit", rowCount)
@@ -581,7 +580,7 @@ func TestPutItem_refusesASecretWrittenInTheURLWithoutQuotingIt(t *testing.T) {
 func TestConfigView_showsTheURLInClearAndHidesTheSecrets(t *testing.T) {
 	fixture := newConfigEditFixture(t, withSecretKey(map[string]string{}), "")
 	ctx := context.Background()
-	if err := fixture.service.PutItem(ctx, "radarr", "", proxiedRadarr()); err != nil {
+	if err := fixture.service.PutItem(ctx, "torrentClients", "", proxiedClient()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -589,13 +588,13 @@ func TestConfigView_showsTheURLInClearAndHidesTheSecrets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	element := view.Lists["radarr"][0].Element
+	element := view.Lists["torrentClients"][0].Element
 	encodedView, _ := json.Marshal(view)
 
-	if valeurObtenue := element["url"]; valeurObtenue != configEditProxiedURL {
-		t.Fatalf("valeurObtenue %v, valeurAttendue %q", valeurObtenue, configEditProxiedURL)
+	if valeurObtenue := element["url"]; valeurObtenue != configEditQbitURL {
+		t.Fatalf("valeurObtenue %v, valeurAttendue %q", valeurObtenue, configEditQbitURL)
 	}
-	for _, field := range []string{"apiKey", "password", "proxyKey"} {
+	for _, field := range []string{"password", "proxyKey"} {
 		if value, isPresent := element[field]; !isPresent || value != nil {
 			t.Errorf("valeurObtenue %s = %v (présent %v), valeurAttendue présent et null", field, value, isPresent)
 		}
@@ -607,20 +606,20 @@ func TestConfigView_showsTheURLInClearAndHidesTheSecrets(t *testing.T) {
 
 func TestPutItem_refusesOmittedSecretsWhenTheDestinationChanges(t *testing.T) {
 	changedURLs := map[string]string{
-		"host":   "http://other.example.com:7476/proxy/{proxyKey}/radarr",
-		"port":   "http://radarr.example.com:7477/proxy/{proxyKey}/radarr",
-		"path":   "http://radarr.example.com:7476/proxy/{proxyKey}/other",
-		"scheme": "https://radarr.example.com:7476/proxy/{proxyKey}/radarr",
+		"host":   "http://other.example.com:8080/proxy/{proxyKey}/qbit",
+		"port":   "http://qbit.example.com:8081/proxy/{proxyKey}/qbit",
+		"path":   "http://qbit.example.com:8080/proxy/{proxyKey}/other",
+		"scheme": "https://qbit.example.com:8080/proxy/{proxyKey}/qbit",
 	}
 	for change, changedURL := range changedURLs {
 		fixture := newConfigEditFixture(t, withSecretKey(map[string]string{}), "")
 		ctx := context.Background()
-		if err := fixture.service.PutItem(ctx, "radarr", "", proxiedRadarr()); err != nil {
+		if err := fixture.service.PutItem(ctx, "torrentClients", "", proxiedClient()); err != nil {
 			t.Fatal(err)
 		}
 		itemID := fixture.overrides(t)[0].ItemID
 
-		err := fixture.service.PutItem(ctx, "radarr", itemID, map[string]any{"url": changedURL, "apiKey": nil})
+		err := fixture.service.PutItem(ctx, "torrentClients", itemID, map[string]any{"type": "qbittorrent", "url": changedURL, "password": nil})
 
 		if !errors.Is(err, config.ErrUsage) || !strings.Contains(err.Error(), configEditDestination) {
 			t.Errorf("%s: valeurObtenue %v, valeurAttendue le refus %q", change, err, configEditDestination)
@@ -631,15 +630,15 @@ func TestPutItem_refusesOmittedSecretsWhenTheDestinationChanges(t *testing.T) {
 func TestPutItem_keepsOmittedSecretsWhenOnlyTheUserChanges(t *testing.T) {
 	fixture := newConfigEditFixture(t, withSecretKey(map[string]string{}), "")
 	ctx := context.Background()
-	if err := fixture.service.PutItem(ctx, "radarr", "", proxiedRadarr()); err != nil {
+	if err := fixture.service.PutItem(ctx, "torrentClients", "", proxiedClient()); err != nil {
 		t.Fatal(err)
 	}
 	itemID := fixture.overrides(t)[0].ItemID
-	valeurAttendue := "bob|" + configEditPassword + "|" + configEditRadarrKey
+	valeurAttendue := "bob|" + configEditPassword
 
-	err := fixture.service.PutItem(ctx, "radarr", itemID, map[string]any{"url": configEditProxiedURL, "user": "bob"})
+	err := fixture.service.PutItem(ctx, "torrentClients", itemID, map[string]any{"type": "qbittorrent", "url": configEditQbitURL, "user": "bob"})
 	loaded := fixture.reload(t)
-	valeurObtenue := loaded.Radarr[0].User + "|" + loaded.Radarr[0].Password + "|" + loaded.Radarr[0].APIKey
+	valeurObtenue := loaded.TorrentClients[0].User + "|" + loaded.TorrentClients[0].Password
 
 	if err != nil || valeurObtenue != valeurAttendue {
 		t.Fatalf("valeurObtenue %q (%v), valeurAttendue %q", valeurObtenue, err, valeurAttendue)
@@ -648,14 +647,14 @@ func TestPutItem_keepsOmittedSecretsWhenOnlyTheUserChanges(t *testing.T) {
 
 func TestLoadStoredConfig_refusesAHandWrittenRowWithASecretInTheURL(t *testing.T) {
 	fixture := newConfigEditFixture(t, withSecretKey(map[string]string{}), "")
-	row := store.ConfigOverride{List: "radarr", ItemID: configEditRadarrURL, Value: []byte(`{"url": "` + configEditRadarrURL + `?apikey=` + configEditRadarrKey + `"}`)}
+	row := store.ConfigOverride{List: "torrentClients", ItemID: configEditClientURL, Value: []byte(`{"type": "qbittorrent", "url": "` + configEditClientURL + `?token=` + configEditClientKey + `"}`)}
 	if err := fixture.store.PutConfigOverride(context.Background(), row); err != nil {
 		t.Fatal(err)
 	}
 
 	_, err := fixture.load(fixture.store)
 
-	if !errors.Is(err, config.ErrInvalidStoredConfig) || strings.Contains(err.Error(), configEditRadarrKey) {
+	if !errors.Is(err, config.ErrInvalidStoredConfig) || strings.Contains(err.Error(), configEditClientKey) {
 		t.Fatalf("valeurObtenue %v, valeurAttendue ErrInvalidStoredConfig sans la clé", err)
 	}
 }
@@ -663,13 +662,13 @@ func TestLoadStoredConfig_refusesAHandWrittenRowWithASecretInTheURL(t *testing.T
 func TestPutItem_refusesOmittedSecretsWhenOnlyTheProxyKeyChanges(t *testing.T) {
 	fixture := newConfigEditFixture(t, withSecretKey(map[string]string{}), "")
 	ctx := context.Background()
-	if err := fixture.service.PutItem(ctx, "radarr", "", proxiedRadarr()); err != nil {
+	if err := fixture.service.PutItem(ctx, "torrentClients", "", proxiedClient()); err != nil {
 		t.Fatal(err)
 	}
 	itemID := fixture.overrides(t)[0].ItemID
 	valeurAttendue := "re-enter the secrets when proxyKey changes"
 
-	err := fixture.service.PutItem(ctx, "radarr", itemID, map[string]any{"url": configEditProxiedURL, "proxyKey": "fake-other-proxy-key"})
+	err := fixture.service.PutItem(ctx, "torrentClients", itemID, map[string]any{"type": "qbittorrent", "url": configEditQbitURL, "proxyKey": "fake-other-proxy-key"})
 
 	if !errors.Is(err, config.ErrUsage) || !strings.Contains(err.Error(), valeurAttendue) || strings.Contains(err.Error(), "fake-other") {
 		t.Fatalf("valeurObtenue %v, valeurAttendue le refus %q sans la clé", err, valeurAttendue)
@@ -679,28 +678,28 @@ func TestPutItem_refusesOmittedSecretsWhenOnlyTheProxyKeyChanges(t *testing.T) {
 func TestPutItem_keepsOmittedSecretsWhenTheSameProxyKeyIsRetyped(t *testing.T) {
 	fixture := newConfigEditFixture(t, withSecretKey(map[string]string{}), "")
 	ctx := context.Background()
-	if err := fixture.service.PutItem(ctx, "radarr", "", proxiedRadarr()); err != nil {
+	if err := fixture.service.PutItem(ctx, "torrentClients", "", proxiedClient()); err != nil {
 		t.Fatal(err)
 	}
 	itemID := fixture.overrides(t)[0].ItemID
 
-	err := fixture.service.PutItem(ctx, "radarr", itemID, map[string]any{"url": configEditProxiedURL, "proxyKey": configEditProxyKey})
+	err := fixture.service.PutItem(ctx, "torrentClients", itemID, map[string]any{"type": "qbittorrent", "url": configEditQbitURL, "proxyKey": configEditProxyKey})
 
-	if valeurObtenue := fixture.reload(t).Radarr[0].APIKey; err != nil || valeurObtenue != configEditRadarrKey {
-		t.Fatalf("valeurObtenue %q (%v), valeurAttendue la clé d'API gardée", valeurObtenue, err)
+	if valeurObtenue := fixture.reload(t).TorrentClients[0].Password; err != nil || valeurObtenue != configEditPassword {
+		t.Fatalf("valeurObtenue %q (%v), valeurAttendue le mot de passe gardé", valeurObtenue, err)
 	}
 }
 
 func TestPutItem_removesTheProxyWhenTheURLLosesItsPlaceholder(t *testing.T) {
 	fixture := newConfigEditFixture(t, withSecretKey(map[string]string{}), "")
 	ctx := context.Background()
-	if err := fixture.service.PutItem(ctx, "radarr", "", proxiedRadarr()); err != nil {
+	if err := fixture.service.PutItem(ctx, "torrentClients", "", proxiedClient()); err != nil {
 		t.Fatal(err)
 	}
 	itemID := fixture.overrides(t)[0].ItemID
-	plainElement := map[string]any{"url": "http://radarr.example.com:7476/radarr", "apiKey": configEditOtherKey, "password": configEditPassword}
+	plainElement := map[string]any{"type": "qbittorrent", "url": "http://qbit.example.com:8080/qbit", "password": configEditPassword}
 
-	err := fixture.service.PutItem(ctx, "radarr", itemID, plainElement)
+	err := fixture.service.PutItem(ctx, "torrentClients", itemID, plainElement)
 
 	var stored map[string]any
 	if unmarshalErr := json.Unmarshal(fixture.overrides(t)[0].Value, &stored); unmarshalErr != nil {
@@ -711,15 +710,15 @@ func TestPutItem_removesTheProxyWhenTheURLLosesItsPlaceholder(t *testing.T) {
 	}
 }
 
-func TestPutItem_stillRefusesAnOmittedAPIKeyWhenTheProxyIsRemoved(t *testing.T) {
+func TestPutItem_stillRefusesAnOmittedPasswordWhenTheProxyIsRemoved(t *testing.T) {
 	fixture := newConfigEditFixture(t, withSecretKey(map[string]string{}), "")
 	ctx := context.Background()
-	if err := fixture.service.PutItem(ctx, "radarr", "", proxiedRadarr()); err != nil {
+	if err := fixture.service.PutItem(ctx, "torrentClients", "", proxiedClient()); err != nil {
 		t.Fatal(err)
 	}
 	itemID := fixture.overrides(t)[0].ItemID
 
-	err := fixture.service.PutItem(ctx, "radarr", itemID, map[string]any{"url": "http://radarr.example.com:7476/radarr", "password": configEditPassword})
+	err := fixture.service.PutItem(ctx, "torrentClients", itemID, map[string]any{"type": "qbittorrent", "url": "http://qbit.example.com:8080/qbit"})
 
 	if !errors.Is(err, config.ErrUsage) || !strings.Contains(err.Error(), "re-enter the secrets when url changes") {
 		t.Fatalf("valeurObtenue %v, valeurAttendue le refus de destination", err)
@@ -729,16 +728,16 @@ func TestPutItem_stillRefusesAnOmittedAPIKeyWhenTheProxyIsRemoved(t *testing.T) 
 func TestUnsetItem_removesTwoOldFormatRowsOneAfterTheOther(t *testing.T) {
 	fixture := newConfigEditFixture(t, withSecretKey(map[string]string{}), "")
 	ctx := context.Background()
-	oldRows := []string{"http://first.example.com:7878", "http://second.example.com:7878"}
+	oldRows := []string{"http://first.example.com:8080", "http://second.example.com:8080"}
 	for _, itemID := range oldRows {
-		row := store.ConfigOverride{List: "radarr", ItemID: itemID, Value: []byte(`{"url": "sealed:v1:old-format"}`)}
+		row := store.ConfigOverride{List: "torrentClients", ItemID: itemID, Value: []byte(`{"url": "sealed:v1:old-format"}`)}
 		if err := fixture.store.PutConfigOverride(ctx, row); err != nil {
 			t.Fatal(err)
 		}
 	}
 
 	for _, itemID := range oldRows {
-		if err := fixture.service.UnsetItem(ctx, "radarr", itemID); err != nil {
+		if err := fixture.service.UnsetItem(ctx, "torrentClients", itemID); err != nil {
 			t.Fatalf("%s: valeurObtenue %v, valeurAttendue la ligne retirée", itemID, err)
 		}
 	}

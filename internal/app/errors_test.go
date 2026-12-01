@@ -121,7 +121,7 @@ func TestClassify_configEditErrorsHaveTheirOwnCodes(t *testing.T) {
 		err            error
 		valeurAttendue string
 	}{
-		{"secret key missing", fmt.Errorf("item radarr: %w", config.ErrSecretKeyMissing), ErrorCodeSecretKeyMissing},
+		{"secret key missing", fmt.Errorf("item torrentClients: %w", config.ErrSecretKeyMissing), ErrorCodeSecretKeyMissing},
 		{"unknown setting", requireKnownSetting("notASetting"), ErrorCodeUsage},
 		{"unknown list", requireKnownList("notAList"), ErrorCodeUsage},
 	}

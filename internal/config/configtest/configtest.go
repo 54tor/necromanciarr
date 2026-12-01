@@ -24,7 +24,7 @@ const (
 )
 
 // listNames sont les clés lues comme des listes à éléments ; les autres sont des réglages.
-var listNames = []string{"radarr", "sonarr", "torrentClients", "linkDirs", listTrackers, listTorznab, "fsProviders"}
+var listNames = []string{"torrentClients", "linkDirs", listTrackers, listTorznab, "fsProviders"}
 
 // records est le contenu de base tiré d'un document.
 type records struct {

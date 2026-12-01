@@ -323,9 +323,9 @@ var doctorFindingsReport = doctor.Report{Worst: doctor.Fail, Checks: []doctor.Ou
 		Detail: i18n.Message{Key: i18n.KeyDoctorConfigDotEnv, Params: map[string]string{"dir": "/home/u/config"}},
 		Hint:   i18n.Message{Key: i18n.KeyDoctorConfigDotEnvHint},
 	}},
-	{ID: "arr:radarr:0", TitleKey: i18n.KeyDoctorTitleArr, TitleParams: map[string]string{"kind": "radarr", "index": "0"}, Result: doctor.Result{
-		Status: doctor.Fail, Code: doctor.CodeArrKeyRejected,
-		Detail: i18n.Message{Key: i18n.KeyDoctorArrKeyRejected}, Hint: i18n.Message{Key: i18n.KeyDoctorArrKeyRejectedHint},
+	{ID: doctor.IDQbittorrent, TitleKey: i18n.KeyDoctorTitleQbittorrent, Result: doctor.Result{
+		Status: doctor.Fail, Code: doctor.CodeClientLoginRejected,
+		Detail: i18n.Message{Key: i18n.KeyDoctorQbitLoginRejected, Params: map[string]string{"index": "0"}}, Hint: i18n.Message{Key: i18n.KeyDoctorQbitCredentialsHint},
 	}},
 	{ID: "library-roots", TitleKey: i18n.KeyDoctorTitleLibraryRoots, Result: doctor.Result{
 		Status: doctor.Warn, Code: doctor.CodeRootEmpty,

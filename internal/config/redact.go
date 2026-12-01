@@ -292,9 +292,6 @@ func unescapeLeniently(text string) string {
 func (loadedConfig Config) KnownSecrets() []string {
 	secrets := append([]string{loadedConfig.AuthToken, loadedConfig.LibraryProviderToken}, urlSecrets(loadedConfig.LibraryAPI)...)
 	secrets = append(secrets, secretKeyForms(loadedConfig.SecretKey)...)
-	for _, service := range append(append([]ArrService{}, loadedConfig.Radarr...), loadedConfig.Sonarr...) {
-		secrets = append(secrets, service.APIKey, service.Password, proxyKeyOf(service.BaseURL))
-	}
 	for _, client := range loadedConfig.TorrentClients {
 		secrets = append(secrets, client.Password, proxyKeyOf(client.BaseURL))
 	}

@@ -14,9 +14,9 @@ import (
 )
 
 const (
-	configTestItemID     = "http://example.com:7878"
-	configTestItemPath   = "/api/config/lists/radarr/http%3A%2F%2Fexample.com%3A7878"
-	configTestSecret     = "dummy-web-radarr-key-0000"
+	configTestItemID     = "http://example.com:8080"
+	configTestItemPath   = "/api/config/lists/torrentClients/http%3A%2F%2Fexample.com%3A8080"
+	configTestSecret     = "dummy-web-client-key-0000"
 	configTestSettingKey = "linkCategory"
 )
 
@@ -27,7 +27,7 @@ func maskedConfigView() app.ConfigView {
 			configTestSettingKey: {Value: "category-a", Origin: "override", Set: true},
 		},
 		Lists: map[string][]app.ConfigItem{
-			"radarr": {{ItemID: configTestItemID, Element: map[string]any{"url": configTestItemID, "apiKey": nil}, Origin: "override"}},
+			"torrentClients": {{ItemID: configTestItemID, Element: map[string]any{"url": configTestItemID, "password": nil}, Origin: "override"}},
 		},
 		Orphans: []config.OrphanOverride{},
 	}
@@ -47,17 +47,17 @@ func TestConfigRoutes_getMasksSecrets(t *testing.T) {
 	if prowlarr.Value != nil || !prowlarr.Secret || !prowlarr.Set {
 		t.Fatalf("valeurObtenue %+v, valeurAttendue un secret posé de valeur null", prowlarr)
 	}
-	apiKey, isPresent := view.Lists["radarr"][0].Element["apiKey"]
-	if !isPresent || apiKey != nil {
-		t.Fatalf("valeurObtenue apiKey %v (présent %v), valeurAttendue un champ présent et null", apiKey, isPresent)
+	password, isPresent := view.Lists["torrentClients"][0].Element["password"]
+	if !isPresent || password != nil {
+		t.Fatalf("valeurObtenue password %v (présent %v), valeurAttendue un champ présent et null", password, isPresent)
 	}
 }
 
 func TestConfigRoutes_getRedactsAKnownSecretLeakedByTheView(t *testing.T) {
 	leakyView := maskedConfigView()
-	leakyView.Lists["radarr"][0].Element["url"] = configTestItemID + "?apikey=" + configTestSecret
+	leakyView.Lists["torrentClients"][0].Element["url"] = configTestItemID + "?token=" + configTestSecret
 	settings := loopbackSettings()
-	settings.Radarr = []config.ArrService{{Kind: "radarr", BaseURL: configTestItemID, APIKey: configTestSecret}}
+	settings.TorrentClients = []config.TorrentClient{{Type: "qbittorrent", BaseURL: configTestItemID, Password: configTestSecret}}
 	handler := newTestHandler(t, &fakeService{configView: leakyView}, settings)
 
 	body := readBody(t, serve(handler, apiRequest(http.MethodGet, "/api/config", "")))
@@ -68,9 +68,9 @@ func TestConfigRoutes_getRedactsAKnownSecretLeakedByTheView(t *testing.T) {
 }
 
 func TestConfigRoutes_putItemWithSecretAndNoKeyReturnsConflict(t *testing.T) {
-	fake := &fakeService{errors: map[string]error{"PutItem": fmt.Errorf("radarr: %w", config.ErrSecretKeyMissing)}}
+	fake := &fakeService{errors: map[string]error{"PutItem": fmt.Errorf("torrentClients: %w", config.ErrSecretKeyMissing)}}
 	handler := newTestHandler(t, fake, loopbackSettings())
-	requestBody := `{"element": {"url": "` + configTestItemID + `", "apiKey": "` + configTestSecret + `"}}`
+	requestBody := `{"element": {"url": "` + configTestItemID + `", "password": "` + configTestSecret + `"}}`
 	valeurAttendue := i18n.New(i18n.English, nil).Text(i18n.KeyErrorSecretKeyMissing, nil)
 
 	response := serve(handler, apiRequest(http.MethodPut, configTestItemPath, requestBody))
@@ -99,7 +99,7 @@ func TestConfigRoutes_encodedItemIDReachesTheServiceDecoded(t *testing.T) {
 
 		response := serve(handler, apiRequest(scenario.method, scenario.path, scenario.body))
 
-		isCalled := fake.called(scenario.call) && fake.lastList == "radarr" && fake.lastItemID == configTestItemID
+		isCalled := fake.called(scenario.call) && fake.lastList == "torrentClients" && fake.lastItemID == configTestItemID
 		if response.Code != http.StatusOK || !isCalled {
 			t.Errorf("%s %s: valeurObtenue %d, list %q item %q, calls %v ; valeurAttendue 200 et l'id décodé %q",
 				scenario.method, scenario.path, response.Code, fake.lastList, fake.lastItemID, fake.calls, configTestItemID)
@@ -162,7 +162,7 @@ func TestConfigRoutes_refusesAMalformedBodyWithoutWriting(t *testing.T) {
 
 func TestConfigRoutes_mapsConfigErrorsToTranslatedStatuses(t *testing.T) {
 	unknownKey := fmt.Errorf("%w: setting %q", app.ErrUnknownConfigKey, "notASetting")
-	invalidStored := fmt.Errorf("%w: stored radarr item", config.ErrInvalidStoredConfig)
+	invalidStored := fmt.Errorf("%w: stored torrentClients item", config.ErrInvalidStoredConfig)
 	englishTranslator := i18n.New(i18n.English, nil)
 	scenarios := []struct {
 		name, method, path, body, failingMethod string
@@ -213,11 +213,11 @@ func TestConfigRoutes_mutatingRoutesNeedTheTokenAndTheSameOrigin(t *testing.T) {
 }
 
 func TestConfigRoutes_refusedWriteCarriesItsReasonWithoutTheTypedSecret(t *testing.T) {
-	refusal := fmt.Errorf("%w: configuration refused: radarr: apiKey %s rejected", config.ErrUsage, configTestSecret)
+	refusal := fmt.Errorf("%w: configuration refused: torrentClients: password %s rejected", config.ErrUsage, configTestSecret)
 	fake := &fakeService{errors: map[string]error{"PutItem": refusal}}
 	handler := newTestHandler(t, fake, loopbackSettings())
-	requestBody := `{"element": {"url": "` + configTestItemID + `", "apiKey": "` + configTestSecret + `"}}`
-	valeurAttendue := "configuration refused: radarr: apiKey"
+	requestBody := `{"element": {"url": "` + configTestItemID + `", "password": "` + configTestSecret + `"}}`
+	valeurAttendue := "configuration refused: torrentClients: password"
 
 	body := readBody(t, serve(handler, apiRequest(http.MethodPut, configTestItemPath, requestBody)))
 	valeurObtenue := decodeError(t, body).Error.Detail
@@ -244,7 +244,7 @@ func TestConfigRoutes_internalErrorHasNoDetail(t *testing.T) {
 func TestConfigRoutes_refusalDetailMasksATypedProxyKeyAndIndexerKey(t *testing.T) {
 	const proxyKey, indexerKey = "dummy-web-proxy-key-0000", "dummy-web-indexer-key-0000"
 	scenarios := []struct{ path, body, typedKey string }{
-		{configTestItemPath, `{"element": {"url": "http://example.com:7878/proxy/{proxyKey}", "proxyKey": "` + proxyKey + `"}}`, proxyKey},
+		{configTestItemPath, `{"element": {"url": "http://example.com:8080/proxy/{proxyKey}", "proxyKey": "` + proxyKey + `"}}`, proxyKey},
 		{"/api/config/lists/torznab/https%3A%2F%2Fexample.com", `{"element": {"url": "https://example.com/api", "apiKey": "` + indexerKey + `"}}`, indexerKey},
 	}
 	for _, scenario := range scenarios {

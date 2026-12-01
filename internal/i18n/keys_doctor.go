@@ -7,7 +7,6 @@ const (
 	KeyDoctorTitleAuth                     Key = "doctor.title.auth"
 	KeyDoctorTitleLibraryRoots             Key = "doctor.title.library_roots"
 	KeyDoctorTitleLibraryAPI               Key = "doctor.title.library_api"
-	KeyDoctorTitleArr                      Key = "doctor.title.arr"
 	KeyDoctorTitleQbittorrent              Key = "doctor.title.qbittorrent"
 	KeyDoctorTitleLinks                    Key = "doctor.title.links"
 	KeyDoctorTitleFSProviders              Key = "doctor.title.fs_providers"
@@ -70,12 +69,6 @@ const (
 	KeyDoctorSizeFilterIgnoredHint         Key = "doctor.api.size_filter_ignored.hint"
 	KeyDoctorSizeFilterUnverifiable        Key = "doctor.api.size_filter_unverifiable"
 	KeyDoctorAPIOK                         Key = "doctor.api.ok"
-	KeyDoctorArrOK                         Key = "doctor.arr.ok"
-	KeyDoctorArrKeyRejected                Key = "doctor.arr.key_rejected"
-	KeyDoctorArrKeyRejectedHint            Key = "doctor.arr.key_rejected.hint"
-	KeyDoctorArrTimeout                    Key = "doctor.arr.timeout"
-	KeyDoctorArrUnreachable                Key = "doctor.arr.unreachable"
-	KeyDoctorArrCheckURLHint               Key = "doctor.arr.check_url.hint"
 	KeyDoctorQbitNone                      Key = "doctor.qbit.none"
 	KeyDoctorQbitBuildFailed               Key = "doctor.qbit.build_failed"
 	KeyDoctorQbitBuildFailedHint           Key = "doctor.qbit.build_failed.hint"
@@ -179,7 +172,7 @@ const (
 
 var doctorKeys = []Key{
 	KeyDoctorTitleConfig, KeyDoctorTitleConfigDir, KeyDoctorTitleAuth, KeyDoctorTitleLibraryRoots,
-	KeyDoctorTitleLibraryAPI, KeyDoctorTitleArr, KeyDoctorTitleQbittorrent, KeyDoctorTitleLinks,
+	KeyDoctorTitleLibraryAPI, KeyDoctorTitleQbittorrent, KeyDoctorTitleLinks,
 	KeyDoctorTitleFSProviders, KeyDoctorTitleCrossSeed, KeyDoctorTitlePathMappings, KeyDoctorTitleDedupe,
 	KeyDoctorCancelled, KeyDoctorTimeout, KeyDoctorTimeoutHint, KeyDoctorPanic, KeyDoctorConfigLoaded,
 	KeyDoctorConfigDotEnv, KeyDoctorConfigDotEnvHint, KeyDoctorConfigLoadFailed, KeyDoctorConfigLoadFailedHint,
@@ -194,8 +187,7 @@ var doctorKeys = []Key{
 	KeyDoctorProviderNotFound, KeyDoctorProviderUnavailable, KeyDoctorProviderBadResponse, KeyDoctorProviderTimeout,
 	KeyDoctorProviderRequestFailed, KeyDoctorProviderTokenHint, KeyDoctorProviderPathHint, KeyDoctorProviderGenericHint,
 	KeyDoctorSizeFilterIgnored, KeyDoctorSizeFilterIgnoredHint, KeyDoctorSizeFilterUnverifiable, KeyDoctorAPIOK,
-	KeyDoctorArrOK, KeyDoctorArrKeyRejected, KeyDoctorArrKeyRejectedHint, KeyDoctorArrTimeout, KeyDoctorArrUnreachable,
-	KeyDoctorArrCheckURLHint, KeyDoctorQbitNone, KeyDoctorQbitBuildFailed, KeyDoctorQbitBuildFailedHint,
+	KeyDoctorQbitNone, KeyDoctorQbitBuildFailed, KeyDoctorQbitBuildFailedHint,
 	KeyDoctorQbitLoginRejected, KeyDoctorQbitTimeout, KeyDoctorQbitUnreachable, KeyDoctorQbitCredentialsHint,
 	KeyDoctorQbitListFailed, KeyDoctorQbitOK, KeyDoctorQbitOKAtLeast, KeyDoctorQbitOKReadOnly,
 	KeyDoctorQbitOKAtLeastReadOnly, KeyDoctorQbitSeeds, KeyDoctorQbitUnsupported, KeyDoctorQbitUnsupportedHint,

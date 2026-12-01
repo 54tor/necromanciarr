@@ -17,10 +17,10 @@ func TestSetupTestRoute_neverEchoesTheAPIKey(t *testing.T) {
 	fake := &fakeService{}
 	handler := newTestHandler(t, fake, loopbackSettings())
 
-	answered := serve(handler, apiRequest(http.MethodPost, "/api/setup/test", `{"kind":"radarr","url":"http://example.com:7878","apiKey":"`+apiKey+`"}`))
+	answered := serve(handler, apiRequest(http.MethodPost, "/api/setup/test", `{"kind":"qbittorrent","url":"http://example.com:8080","password":"`+apiKey+`"}`))
 	body := readBody(t, answered)
 
-	isExpected := answered.Code == http.StatusOK && fake.called("TestCandidate radarr") && !strings.Contains(body, apiKey) && !strings.Contains(logged.String(), apiKey)
+	isExpected := answered.Code == http.StatusOK && fake.called("TestCandidate qbittorrent") && !strings.Contains(body, apiKey) && !strings.Contains(logged.String(), apiKey)
 	if !isExpected {
 		t.Fatalf("valeurObtenue %d %q calls %v, valeurAttendue 200 without the key in body or logs", answered.Code, body, fake.calls)
 	}

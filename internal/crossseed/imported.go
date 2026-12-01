@@ -35,11 +35,9 @@ var hostnamePattern = regexp.MustCompile(`^[A-Za-z0-9_]([A-Za-z0-9_-]{0,62})(\.[
 // linkTypes sont les valeurs de linkType de cross-seed ; elles portent le même nom que les sortes de liens du linker.
 var linkTypes = []string{"hardlink", "symlink", "reflink"}
 
-// Imported regroupe les clés de cross-seed reprises par Necromanciarr. Radarr, Sonarr et TorrentClients gardent les
+// Imported regroupe les clés de cross-seed reprises par Necromanciarr. TorrentClients garde les
 // chaînes de cross-seed telles quelles (identifiants compris) ; leur analyse revient au paquet config.
 type Imported struct {
-	Radarr         []string
-	Sonarr         []string
 	TorrentClients []string
 	LinkDirs       []string
 	LinkType       string
@@ -62,8 +60,6 @@ type Imported struct {
 type keyDecoder func(raw json.RawMessage, target *Imported) error
 
 var keyDecoders = map[string]keyDecoder{
-	"radarr":         decodeStrings(func(target *Imported) *[]string { return &target.Radarr }),
-	"sonarr":         decodeStrings(func(target *Imported) *[]string { return &target.Sonarr }),
 	"torrentClients": decodeStrings(func(target *Imported) *[]string { return &target.TorrentClients }),
 	"linkDirs":       decodeStrings(func(target *Imported) *[]string { return &target.LinkDirs }),
 	"linkType":       decodeLinkType,
@@ -176,8 +172,6 @@ func decodePort(raw json.RawMessage, target *Imported) error {
 // redacted renvoie une copie dont les chaînes de service ne gardent que préfixe, schéma et hôte, et dont la clé
 // d'API est masquée : identifiants, requête et chemin (clé d'un proxy qui) disparaissent.
 func (imported Imported) redacted() Imported {
-	imported.Radarr = redactServices(imported.Radarr)
-	imported.Sonarr = redactServices(imported.Sonarr)
 	imported.TorrentClients = redactServices(imported.TorrentClients)
 	if imported.APIKey != "" {
 		imported.APIKey = redactedMark

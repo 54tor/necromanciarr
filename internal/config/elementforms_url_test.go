@@ -22,13 +22,6 @@ func TestElementFromRaw_splitsTheProxyKeyAndTheCredentialsOutOfTheURL(t *testing
 		valeurAttendue Element
 	}{
 		{
-			"radarr", "http://alice:" + dummyPassword + "@radarr.example.com:7476/proxy/" + dummyProxyKey + "/radarr?apikey=" + dummyAPIKey,
-			Element{
-				"url": "http://radarr.example.com:7476/proxy/{proxyKey}/radarr", "apiKey": dummyAPIKey,
-				"user": "alice", "password": dummyPassword, "proxyKey": dummyProxyKey,
-			},
-		},
-		{
 			"torrentClients", "qbittorrent:http://alice:" + dummyPassword + "@qbit.example.com:8080/proxy/" + dummyProxyKey + "/qbit",
 			Element{
 				"type": "qbittorrent", "readOnly": false, "url": "http://qbit.example.com:8080/proxy/{proxyKey}/qbit",
@@ -50,26 +43,26 @@ func TestElementFromRaw_splitsTheProxyKeyAndTheCredentialsOutOfTheURL(t *testing
 }
 
 func TestRawFromElement_escapesAProxyKeyInThePath(t *testing.T) {
-	element := Element{"url": "http://radarr.example.com" + placeholderURL + "radarr", "apiKey": dummyAPIKey, "proxyKey": "a/b c"}
-	valeurAttendue := "http://radarr.example.com/proxy/a%2Fb%20c/radarr?apikey=" + dummyAPIKey
+	element := Element{"type": "qbittorrent", "url": "http://qbit.example.com" + placeholderURL + "qbit", "proxyKey": "a/b c"}
+	valeurAttendue := "qbittorrent:http://qbit.example.com/proxy/a%2Fb%20c/qbit"
 
-	valeurObtenue, err := RawFromElement("radarr", element)
+	valeurObtenue, err := RawFromElement("torrentClients", element)
 
 	if err != nil || valeurObtenue != valeurAttendue {
 		t.Fatalf("valeurObtenue %v (%v), valeurAttendue %q", valeurObtenue, err, valeurAttendue)
 	}
-	splitBack, err := ElementFromRaw("radarr", valeurAttendue)
+	splitBack, err := ElementFromRaw("torrentClients", valeurAttendue)
 	if err != nil || splitBack["proxyKey"] != "a/b c" {
 		t.Fatalf("valeurObtenue %v (%v), valeurAttendue la clé décodée", splitBack, err)
 	}
 }
 
 func TestRawFromElement_refusesAPlaceholderWithoutProxyKey(t *testing.T) {
-	element := Element{"url": "http://radarr.example.com" + placeholderURL + "radarr", "apiKey": dummyAPIKey}
+	element := Element{"type": "qbittorrent", "url": "http://qbit.example.com" + placeholderURL + "qbit"}
 
-	_, err := RawFromElement("radarr", element)
+	_, err := RawFromElement("torrentClients", element)
 
-	if !errors.Is(err, ErrInvalidElement) || strings.Contains(err.Error(), "radarr.example.com") {
+	if !errors.Is(err, ErrInvalidElement) || strings.Contains(err.Error(), "qbit.example.com") {
 		t.Fatalf("valeurObtenue %v, valeurAttendue un élément invalide sans l'url", err)
 	}
 }
@@ -91,8 +84,6 @@ func TestRawFromElement_joinsTheTorznabAPIKeyIntoTheURL(t *testing.T) {
 
 func TestRejectSecretInURL_refusesASecretWrittenInTheURL(t *testing.T) {
 	refusedURLs := map[string]string{
-		"radarr":         "http://alice:" + dummyPassword + "@radarr.example.com:7878",
-		"sonarr":         "http://sonarr.example.com:8989?apikey=" + dummyAPIKey,
 		"torrentClients": "http://qbit.example.com:8080/proxy/" + dummyProxyKey + "/qbit",
 		"torznab":        "https://indexer.example.com/api?APIKEY=" + dummyAPIKey,
 	}
@@ -110,9 +101,9 @@ func TestRejectSecretInURL_refusesASecretWrittenInTheURL(t *testing.T) {
 }
 
 func TestRejectSecretInURL_acceptsAPlainURLAndThePlaceholder(t *testing.T) {
-	acceptedURLs := []string{"http://radarr.example.com:7878", "http://radarr.example.com" + placeholderURL + "radarr"}
+	acceptedURLs := []string{"http://qbit.example.com:8080", "http://qbit.example.com" + placeholderURL + "qbit"}
 	for _, acceptedURL := range acceptedURLs {
-		if err := RejectSecretInURL("radarr", map[string]any{"url": acceptedURL}); err != nil {
+		if err := RejectSecretInURL("torrentClients", map[string]any{"url": acceptedURL}); err != nil {
 			t.Errorf("valeurObtenue %v, valeurAttendue %q accepté", err, acceptedURL)
 		}
 	}
@@ -120,7 +111,6 @@ func TestRejectSecretInURL_acceptsAPlainURLAndThePlaceholder(t *testing.T) {
 
 func TestSecretFields_keepTheURLInClear(t *testing.T) {
 	valeurAttendue := map[string][]string{
-		"radarr": {"apiKey", "password", "proxyKey"}, "sonarr": {"apiKey", "password", "proxyKey"},
 		"torrentClients": {"password", "proxyKey"}, "torznab": {"apiKey"},
 	}
 	for list, expected := range valeurAttendue {
@@ -142,8 +132,8 @@ func TestElementFromRaw_splitsTheTorznabAPIKeyOutOfTheURL(t *testing.T) {
 
 func TestConfig_neverRendersAProxyKeyNorATorznabKeyStoredApart(t *testing.T) {
 	const proxyKey, indexerKey = "dummy-proxy-key-1111", "dummy-indexer-key-1111"
-	content := `{"radarr": [{"url": "http://radarr.example.com:7476/proxy/{proxyKey}/radarr", "apiKey": "` + dummyAPIKey +
-		`", "proxyKey": "` + proxyKey + `"}], "torznab": [{"name": "idx", "url": "https://indexer.example.com/api/v1/12", "apiKey": "` +
+	content := `{"torrentClients": [{"type": "qbittorrent", "url": "http://qbit.example.com:7476/proxy/{proxyKey}/qbit", "proxyKey": "` +
+		proxyKey + `"}], "torznab": [{"name": "idx", "url": "https://indexer.example.com/api/v1/12", "apiKey": "` +
 		indexerKey + `"}]}`
 	loadedConfig, err := loadStored(t, nil, map[string]string{envSecretKey: testSecretKey}, content)
 	if err != nil {
@@ -153,7 +143,7 @@ func TestConfig_neverRendersAProxyKeyNorATorznabKeyStoredApart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	leakingText := "radarr at " + loadedConfig.Radarr[0].BaseURL + " and indexer " + loadedConfig.Torznab[0].URL
+	leakingText := "client at " + loadedConfig.TorrentClients[0].BaseURL + " and indexer " + loadedConfig.Torznab[0].URL
 	renderings := []string{
 		fmt.Sprintf("%v %+v %#v %s", loadedConfig, loadedConfig, loadedConfig, loadedConfig), string(redactedJSON),
 		RedactText(leakingText, loadedConfig.KnownSecrets()...),

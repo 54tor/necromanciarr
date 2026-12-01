@@ -24,7 +24,8 @@ const (
 	actionItemSet     = "config item-set"
 	actionItemDelete  = "config item-delete"
 	actionItemUnset   = "config item-unset"
-	exampleRadarrURL  = "http://example.com:7878"
+	exampleTorznabID  = "http://example.com:9696"
+	exampleTorznabURL = "http://example.com:9696/1/api"
 )
 
 // stdin est l'entrée lue par --value-stdin et --element-stdin ; les tests la remplacent.
@@ -49,17 +50,17 @@ func configCommands() []command {
 		{
 			path: []string{"config", "item", "set"}, summaryKey: i18n.KeyCLISummaryConfigItemSet, actions: []string{actionItemSet},
 			arguments: []string{app.ArgumentConfigList, app.ArgumentConfigItemID, app.ArgumentConfigElement}, optionalArguments: true,
-			boolFlags: []string{flagElementStdin}, example: []string{"radarr", exampleRadarrURL, `{"url": "` + exampleRadarrURL + `"}`},
+			boolFlags: []string{flagElementStdin}, example: []string{"torznab", exampleTorznabID, `{"url": "` + exampleTorznabURL + `", "apiKey": "dummy"}`},
 			execute: runConfigItemSet,
 		},
 		{
 			path: []string{"config", "item", "delete"}, summaryKey: i18n.KeyCLISummaryConfigItemDelete, actions: []string{actionItemDelete},
-			arguments: itemArguments, example: []string{"radarr", exampleRadarrURL},
+			arguments: itemArguments, example: []string{"torznab", exampleTorznabID},
 			execute: itemMutation(actionItemDelete, app.Service.DeleteItem),
 		},
 		{
 			path: []string{"config", "item", "unset"}, summaryKey: i18n.KeyCLISummaryConfigItemUnset, actions: []string{actionItemUnset},
-			arguments: itemArguments, example: []string{"radarr", exampleRadarrURL},
+			arguments: itemArguments, example: []string{"torznab", exampleTorznabID},
 			execute: itemMutation(actionItemUnset, app.Service.UnsetItem),
 		},
 	}

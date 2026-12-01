@@ -15,9 +15,13 @@ import (
 	"necromanciarr/internal/doctor"
 )
 
-type failingPinger struct{ err error }
+type failingTorrentClient struct{ err error }
 
-func (pinger failingPinger) Ping(context.Context) error { return pinger.err }
+func (client failingTorrentClient) Version(context.Context) (string, error) { return "", client.err }
+
+func (client failingTorrentClient) CountTorrents(context.Context) (int, bool, error) {
+	return 0, false, client.err
+}
 
 func writeDoctorConfig(t *testing.T, content string) string {
 	t.Helper()
@@ -77,16 +81,16 @@ func TestCli_unknownCheckIsUsageError(t *testing.T) {
 }
 
 func TestCli_jsonOutputIsStableAndRedacted(t *testing.T) {
-	configDir := writeDoctorConfig(t, `{"radarr": ["http://example.com:7878?apikey=ARRSECRETKEY"]}`)
-	doctorDeps = doctor.Deps{NewPinger: func(config.ArrService) doctor.Pinger {
-		return failingPinger{err: errors.New("request to http://example.com/x?apikey=ARRSECRETKEY failed, key ARRSECRETKEY")}
+	configDir := writeDoctorConfig(t, `{"torrentClients": ["qbittorrent:http://alice:CLIENTSECRETKEY@example.com:8080"]}`)
+	doctorDeps = doctor.Deps{NewTorrentClient: func(config.TorrentClient) (doctor.TorrentClient, error) {
+		return failingTorrentClient{err: errors.New("request to http://example.com/x?apikey=CLIENTSECRETKEY failed, key CLIENTSECRETKEY")}, nil
 	}}
 	t.Cleanup(func() { doctorDeps = doctor.Deps{} })
 	var stdout, stderr bytes.Buffer
 
-	exitCode := run([]string{"doctor", "--json", "--config-dir", configDir, "--check", "arr:radarr:0", "--check=config"}, &stdout, &stderr)
+	exitCode := run([]string{"doctor", "--json", "--config-dir", configDir, "--check", doctor.IDQbittorrent, "--check=config"}, &stdout, &stderr)
 
-	if exitCode != 1 || strings.Contains(stdout.String(), "ARRSECRETKEY") {
+	if exitCode != 1 || strings.Contains(stdout.String(), "CLIENTSECRETKEY") {
 		t.Fatalf("exit %d, stdout %q", exitCode, stdout.String())
 	}
 	var decoded struct {

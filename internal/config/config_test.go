@@ -188,8 +188,7 @@ func TestLoad_errorsNeverContainServiceSecrets(t *testing.T) {
 	cases := map[string]string{
 		"torrent client type": `{"torrentClients": [{"type": "transmission", "url": "http://example.com", "user": "alice", "password": "secret-pass"}]}`,
 		"torrent client url":  `{"torrentClients": [{"type": "qbittorrent", "url": "ftp://example.com", "user": "alice", "password": "secret-pass"}]}`,
-		"radarr scheme":       `{"radarr": [{"url": "ftp://example.com", "apiKey": "secret-key"}]}`,
-		"radarr fragment":     `{"radarr": [{"url": "http://example.com#secret-other", "apiKey": "secret-key"}]}`,
+		"torrent client frag": `{"torrentClients": [{"type": "qbittorrent", "url": "http://example.com#secret-other", "password": "secret-pass"}]}`,
 		"library api":         `{"libraryApi": "ftp://alice:secret-pass@example.com"}`,
 	}
 	for name, content := range cases {
@@ -251,14 +250,14 @@ func TestLoad_extraPositionalArgumentIsUsageError(t *testing.T) {
 	}
 }
 
-func TestConfig_redactsUserinfoInRadarrAndLibraryApi(t *testing.T) {
+func TestConfig_redactsUserinfoInTorrentClientAndLibraryApi(t *testing.T) {
 	loadedConfig := mustLoadStored(t, nil, nil, `{
   "libraryApi": "https://bob:secret-library@example.com/api?token=secret-token&page=2",
-  "radarr": ["http://alice:secret-proxy@example.com:7878/radarr?apikey=secret-radarr"]
+  "torrentClients": ["qbittorrent:http://alice:secret-proxy@example.com:8080/client"]
 }`)
 
-	if loadedConfig.Radarr[0].BaseURL != "http://example.com:7878/radarr" || loadedConfig.Radarr[0].User != "alice" {
-		t.Fatalf("unexpected service %+v", loadedConfig.Radarr[0])
+	if loadedConfig.TorrentClients[0].BaseURL != "http://example.com:8080/client" || loadedConfig.TorrentClients[0].User != "alice" {
+		t.Fatalf("unexpected service %+v", loadedConfig.TorrentClients[0])
 	}
 	redactedJSON, err := loadedConfig.RedactedJSON()
 	if err != nil {
@@ -269,10 +268,10 @@ func TestConfig_redactsUserinfoInRadarrAndLibraryApi(t *testing.T) {
 		t.Fatal(err)
 	}
 	var logBuffer bytes.Buffer
-	slog.New(slog.NewJSONHandler(&logBuffer, nil)).Info("config", "config", loadedConfig, "service", loadedConfig.Radarr[0])
-	renderings := []string{string(redactedJSON), string(directJSON), logBuffer.String(), loadedConfig.String(), loadedConfig.Radarr[0].String()}
+	slog.New(slog.NewJSONHandler(&logBuffer, nil)).Info("config", "config", loadedConfig, "service", loadedConfig.TorrentClients[0])
+	renderings := []string{string(redactedJSON), string(directJSON), logBuffer.String(), loadedConfig.String(), loadedConfig.TorrentClients[0].String()}
 	for _, verb := range []string{"%v", "%+v", "%#v", "%s"} {
-		renderings = append(renderings, fmt.Sprintf(verb, loadedConfig), fmt.Sprintf(verb, loadedConfig.Radarr[0]))
+		renderings = append(renderings, fmt.Sprintf(verb, loadedConfig), fmt.Sprintf(verb, loadedConfig.TorrentClients[0]))
 	}
 	for _, rendering := range renderings {
 		assertNoSecret(t, rendering)
@@ -282,7 +281,6 @@ func TestConfig_redactsUserinfoInRadarrAndLibraryApi(t *testing.T) {
 func TestConfig_redactsUrlCredentials(t *testing.T) {
 	environment := map[string]string{envAuthToken: "secret-auth-secret-auth-secret-auth", envLibraryProviderToken: "secret-provider"}
 	loadedConfig := mustLoadStored(t, nil, environment, `{
-  "radarr": ["http://example.com:7878?apikey=secret-radarr"],
   "torrentClients": ["qbittorrent:http://alice:secret-qbit@example.com:8080"]
 }`)
 

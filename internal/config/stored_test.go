@@ -34,7 +34,7 @@ func openFake(reader fakeStoredReader) func(string) (StoredReader, io.Closer, er
 }
 
 // storedListNames sont les clés d'un document de test lues comme des listes à éléments ; les autres sont des réglages.
-var storedListNames = []string{"radarr", "sonarr", "torrentClients", "linkDirs", "trackers", "torznab", "fsProviders"}
+var storedListNames = []string{"torrentClients", "linkDirs", "trackers", "torznab", "fsProviders"}
 
 // storedFromJSON range un document à la forme de l'ancien config.json dans une base factice : chaque entrée de liste
 // devient un ajout (chaîne brute décomposée par ElementFromRaw, URL Torznab seule, section trackers éclatée par clé,
@@ -188,9 +188,9 @@ func crossSeedEnvironment(t *testing.T, content string) map[string]string {
 	return map[string]string{envCrossSeedConfig: writeCrossSeedJS(t, content)}
 }
 
-const twoImportedRadarr = `module.exports = { radarr: [
-	"http://first.example.com:7878?apikey=first-key",
-	"http://second.example.com:7878?apikey=second-key",
+const twoImportedClients = `module.exports = { torrentClients: [
+	"qbittorrent:http://first.example.com:8080",
+	"qbittorrent:http://second.example.com:8080",
 ] };`
 
 func originOf(loadedConfig Config, key, itemID string) ValueOrigin {
@@ -259,13 +259,13 @@ func TestLoadWith_opensTheDatabaseOfTheConfigDirectory(t *testing.T) {
 	}
 }
 
-func TestLoadWith_overrideReplacesOneRadarrInstanceAndKeepsTheOther(t *testing.T) {
-	environment := crossSeedEnvironment(t, twoImportedRadarr)
-	replacement := Element{"url": "http://replaced.example.com:7878", "apiKey": "replaced-key"}
+func TestLoadWith_overrideReplacesOneTorrentClientAndKeepsTheOther(t *testing.T) {
+	environment := crossSeedEnvironment(t, twoImportedClients)
+	replacement := Element{"type": "qbittorrent", "url": "http://replaced.example.com:8080", "password": "replaced-key"}
 	reader := fakeStoredReader{overrides: []store.ConfigOverride{
-		{List: "radarr", ItemID: "http://second.example.com:7878", Value: mustMarshal(t, replacement)},
+		{List: "torrentClients", ItemID: "http://second.example.com:8080", Value: mustMarshal(t, replacement)},
 	}}
-	valeurAttendue := []string{"http://first.example.com:7878", "http://replaced.example.com:7878"}
+	valeurAttendue := []string{"http://first.example.com:8080", "http://replaced.example.com:8080"}
 
 	loadedConfig, err := LoadWith(nil, lookupFrom(environment), t.TempDir(), openFake(reader))
 	if err != nil {
@@ -273,28 +273,28 @@ func TestLoadWith_overrideReplacesOneRadarrInstanceAndKeepsTheOther(t *testing.T
 	}
 
 	var valeurObtenue []string
-	for _, service := range loadedConfig.Radarr {
+	for _, service := range loadedConfig.TorrentClients {
 		valeurObtenue = append(valeurObtenue, service.BaseURL)
 	}
-	if !slices.Equal(valeurObtenue, valeurAttendue) || loadedConfig.Radarr[1].APIKey != "replaced-key" {
+	if !slices.Equal(valeurObtenue, valeurAttendue) || loadedConfig.TorrentClients[1].Password != "replaced-key" {
 		t.Fatalf("valeurObtenue %v, valeurAttendue %v with the replaced key", valeurObtenue, valeurAttendue)
 	}
 }
 
 func TestLoadWith_deletedOverrideRemovesTheUpstreamElement(t *testing.T) {
-	environment := crossSeedEnvironment(t, twoImportedRadarr)
+	environment := crossSeedEnvironment(t, twoImportedClients)
 	reader := fakeStoredReader{overrides: []store.ConfigOverride{
-		{List: "radarr", ItemID: "http://first.example.com:7878", Deleted: true},
+		{List: "torrentClients", ItemID: "http://first.example.com:8080", Deleted: true},
 	}}
-	valeurAttendue := "http://second.example.com:7878"
+	valeurAttendue := "http://second.example.com:8080"
 
 	loadedConfig, err := LoadWith(nil, lookupFrom(environment), t.TempDir(), openFake(reader))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if len(loadedConfig.Radarr) != 1 || loadedConfig.Radarr[0].BaseURL != valeurAttendue {
-		t.Fatalf("valeurObtenue %v, valeurAttendue only %s", loadedConfig.Radarr, valeurAttendue)
+	if len(loadedConfig.TorrentClients) != 1 || loadedConfig.TorrentClients[0].BaseURL != valeurAttendue {
+		t.Fatalf("valeurObtenue %v, valeurAttendue only %s", loadedConfig.TorrentClients, valeurAttendue)
 	}
 }
 
@@ -326,37 +326,37 @@ func TestLoadWith_environmentBeatsStoredSetting(t *testing.T) {
 	}
 }
 
-func sealedRadarrReader(t *testing.T, key []byte) fakeStoredReader {
+func sealedClientReader(t *testing.T, key []byte) fakeStoredReader {
 	t.Helper()
 	sealer, err := newFieldSealer(key)
 	if err != nil {
 		t.Fatal(err)
 	}
-	element := map[string]any{"url": "http://sealed.example.com:7878", "apiKey": "sealed-radarr-key"}
-	if err := sealer.SealElement("radarr", "http://sealed.example.com:7878", element); err != nil {
+	element := map[string]any{"type": "qbittorrent", "url": "http://sealed.example.com:8080", "password": "sealed-client-password"}
+	if err := sealer.SealElement("torrentClients", "http://sealed.example.com:8080", element); err != nil {
 		t.Fatal(err)
 	}
 	return fakeStoredReader{overrides: []store.ConfigOverride{
-		{List: "radarr", ItemID: "http://sealed.example.com:7878", Value: mustMarshal(t, element)},
+		{List: "torrentClients", ItemID: "http://sealed.example.com:8080", Value: mustMarshal(t, element)},
 	}}
 }
 
 func TestLoadWith_sealedSecretIsOpenedWithTheKey(t *testing.T) {
 	environment := map[string]string{envSecretKey: testSecretKey}
-	valeurAttendue := "sealed-radarr-key"
+	valeurAttendue := "sealed-client-password"
 
-	loadedConfig, err := LoadWith(nil, lookupFrom(environment), t.TempDir(), openFake(sealedRadarrReader(t, testSecretKeyBytes)))
+	loadedConfig, err := LoadWith(nil, lookupFrom(environment), t.TempDir(), openFake(sealedClientReader(t, testSecretKeyBytes)))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if len(loadedConfig.Radarr) != 1 || loadedConfig.Radarr[0].APIKey != valeurAttendue {
-		t.Fatalf("valeurObtenue %v, valeurAttendue the opened key", loadedConfig.Radarr)
+	if len(loadedConfig.TorrentClients) != 1 || loadedConfig.TorrentClients[0].Password != valeurAttendue {
+		t.Fatalf("valeurObtenue %v, valeurAttendue the opened key", loadedConfig.TorrentClients)
 	}
 }
 
 func TestLoadWith_sealedSecretWithoutKeyFails(t *testing.T) {
-	_, err := LoadWith(nil, lookupFrom(nil), t.TempDir(), openFake(sealedRadarrReader(t, testSecretKeyBytes)))
+	_, err := LoadWith(nil, lookupFrom(nil), t.TempDir(), openFake(sealedClientReader(t, testSecretKeyBytes)))
 
 	if !errors.Is(err, ErrSealedSecretUnreadable) || !strings.Contains(err.Error(), envSecretKey) {
 		t.Fatalf("valeurObtenue %v, valeurAttendue ErrSealedSecretUnreadable", err)
@@ -366,7 +366,7 @@ func TestLoadWith_sealedSecretWithoutKeyFails(t *testing.T) {
 func TestLoadWith_sealedSecretWithWrongKeyFails(t *testing.T) {
 	wrongKey := bytes.Repeat([]byte{0x02}, SecretKeySize)
 
-	_, err := LoadWith(nil, lookupFrom(map[string]string{envSecretKey: testSecretKey}), t.TempDir(), openFake(sealedRadarrReader(t, wrongKey)))
+	_, err := LoadWith(nil, lookupFrom(map[string]string{envSecretKey: testSecretKey}), t.TempDir(), openFake(sealedClientReader(t, wrongKey)))
 
 	if !errors.Is(err, ErrSealedSecretUnreadable) {
 		t.Fatalf("valeurObtenue %v, valeurAttendue ErrSealedSecretUnreadable", err)
@@ -423,16 +423,16 @@ func TestLoadWith_invalidSettingValueNamesTheKey(t *testing.T) {
 }
 
 func TestLoadWith_orphanOverrideIsReportedAndLoadSucceeds(t *testing.T) {
-	environment := crossSeedEnvironment(t, twoImportedRadarr)
-	replacement := Element{"url": "http://gone.example.com:7878", "apiKey": "gone-key"}
+	environment := crossSeedEnvironment(t, twoImportedClients)
+	replacement := Element{"type": "qbittorrent", "url": "http://gone.example.com:8080", "password": "gone-key"}
 	reader := fakeStoredReader{overrides: []store.ConfigOverride{
-		{List: "radarr", ItemID: "http://gone.example.com:7878", Value: mustMarshal(t, replacement), UpstreamFingerprint: "f"},
-		{List: "radarr", ItemID: "http://first.example.com:7878", Value: []byte("{not json")},
+		{List: "torrentClients", ItemID: "http://gone.example.com:8080", Value: mustMarshal(t, replacement), UpstreamFingerprint: "f"},
+		{List: "torrentClients", ItemID: "http://first.example.com:8080", Value: []byte("{not json")},
 		{List: "unknownList", ItemID: "x", Value: []byte("{}")},
 	}}
 	valeurAttendue := []OrphanOverride{
-		{List: "radarr", ItemID: "http://first.example.com:7878"},
-		{List: "radarr", ItemID: "http://gone.example.com:7878"},
+		{List: "torrentClients", ItemID: "http://first.example.com:8080"},
+		{List: "torrentClients", ItemID: "http://gone.example.com:8080"},
 		{List: "unknownList", ItemID: "x"},
 	}
 
@@ -441,19 +441,19 @@ func TestLoadWith_orphanOverrideIsReportedAndLoadSucceeds(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if !slices.Equal(loadedConfig.OrphanOverrides, valeurAttendue) || len(loadedConfig.Radarr) != 2 {
-		t.Fatalf("valeurObtenue %v (radarr %v), valeurAttendue %v and both upstream radarr", loadedConfig.OrphanOverrides, loadedConfig.Radarr, valeurAttendue)
+	if !slices.Equal(loadedConfig.OrphanOverrides, valeurAttendue) || len(loadedConfig.TorrentClients) != 2 {
+		t.Fatalf("valeurObtenue %v (clients %v), valeurAttendue %v and both upstream clients", loadedConfig.OrphanOverrides, loadedConfig.TorrentClients, valeurAttendue)
 	}
 }
 
 func TestLoadWith_originsListEachValueSource(t *testing.T) {
-	environment := crossSeedEnvironment(t, twoImportedRadarr+`module.exports.linkCategory = "imported";`)
+	environment := crossSeedEnvironment(t, twoImportedClients+`module.exports.linkCategory = "imported";`)
 	environment[envSeedTags] = "from-env"
-	replacement := Element{"url": "http://second.example.com:7878", "apiKey": "other-key"}
+	replacement := Element{"type": "qbittorrent", "url": "http://second.example.com:8080", "password": "other-key"}
 	reader := fakeStoredReader{
 		settings: map[string][]byte{"libraryApi": []byte(`"https://library.example.com"`)},
 		overrides: []store.ConfigOverride{
-			{List: "radarr", ItemID: "http://second.example.com:7878", Value: mustMarshal(t, replacement), UpstreamFingerprint: "stale"},
+			{List: "torrentClients", ItemID: "http://second.example.com:8080", Value: mustMarshal(t, replacement), UpstreamFingerprint: "stale"},
 			{List: "linkDirs", ItemID: "/home/u/links", Value: mustMarshal(t, Element{"path": absPath("home", "u", "links")})},
 		},
 	}
@@ -463,8 +463,8 @@ func TestLoadWith_originsListEachValueSource(t *testing.T) {
 		{Key: "linkCategory", Origin: "crossseed"},
 		{Key: "seedTags", Origin: "env"},
 		{Key: "language", Origin: "default"},
-		{Key: "radarr", ItemID: "http://first.example.com:7878", Origin: "crossseed"},
-		{Key: "radarr", ItemID: "http://second.example.com:7878", Origin: "override", Drift: true},
+		{Key: "torrentClients", ItemID: "http://first.example.com:8080", Origin: "crossseed"},
+		{Key: "torrentClients", ItemID: "http://second.example.com:8080", Origin: "override", Drift: true},
 		{Key: "linkDirs", ItemID: "/home/u/links", Origin: "added"},
 	}
 
@@ -619,7 +619,7 @@ func TestLoadWith_invalidStoredContentIsAnInvalidStoredConfigUsageError(t *testi
 	testCases := map[string]fakeStoredReader{
 		"unknown setting key":   {settings: map[string][]byte{"bogus": []byte("1")}},
 		"unreadable value":      {settings: map[string][]byte{"linkCategory": []byte("12")}},
-		"sealed secret, no key": sealedRadarrReader(t, testSecretKeyBytes),
+		"sealed secret, no key": sealedClientReader(t, testSecretKeyBytes),
 	}
 	for name, reader := range testCases {
 		t.Run(name, func(t *testing.T) {
@@ -642,11 +642,26 @@ func TestLoadWith_commandLineUsageErrorIsNotAnInvalidStoredConfig(t *testing.T) 
 }
 
 func TestLoadWith_ignoresRadarrAndSonarrEntries(t *testing.T) {
-	environment := crossSeedEnvironment(t, `module.exports = { radarr: ["http://example.com:7878?apikey=key"] };`)
+	environment := crossSeedEnvironment(t, `module.exports = {
+		radarr: ["http://example.com:7878?apikey=key"],
+		sonarr: ["http://example.com:8989?apikey=key"],
+		torrentClients: ["qbittorrent:http://example.com:8080"],
+	};`)
+	reader := fakeStoredReader{overrides: []store.ConfigOverride{
+		{List: "radarr", ItemID: "http://example.com:7878", Value: mustMarshal(t, Element{"url": "http://example.com:7878", "apiKey": "key"})},
+		{List: "sonarr", ItemID: "http://example.com:8989", Deleted: true},
+	}}
+	valeurAttendue := "http://example.com:8080"
 
-	_, err := LoadWith(nil, lookupFrom(environment), t.TempDir(), openFake(fakeStoredReader{}))
+	loadedConfig, err := LoadWith(nil, lookupFrom(environment), t.TempDir(), openFake(reader))
 
 	if err != nil {
 		t.Fatalf("valeurObtenue %v, valeurAttendue no error", err)
+	}
+	if len(loadedConfig.TorrentClients) != 1 || loadedConfig.TorrentClients[0].BaseURL != valeurAttendue {
+		t.Fatalf("valeurObtenue %v, valeurAttendue only %s", loadedConfig.TorrentClients, valeurAttendue)
+	}
+	if len(loadedConfig.OrphanOverrides) != 0 {
+		t.Fatalf("valeurObtenue %v, valeurAttendue no orphan", loadedConfig.OrphanOverrides)
 	}
 }

@@ -86,7 +86,7 @@ type Service interface {
 	AcceptGroup(ctx context.Context, groupID int64) ([]int64, error)
 	// Doctor diagnostique l'installation (contrôles choisis, délai par contrôle).
 	Doctor(ctx context.Context, options DoctorOptions) (doctor.Report, error)
-	// TestCandidate teste une valeur saisie (radarr, sonarr, qbittorrent) avant son enregistrement ; une valeur invalide
+	// TestCandidate teste une valeur saisie (qbittorrent, torznab) avant son enregistrement ; une valeur invalide
 	// est une erreur d'usage, sans requête sortante.
 	TestCandidate(ctx context.Context, candidate SetupCandidate) (SetupTestResult, error)
 	// ApplyFix applique un correctif en un clic proposé par le diagnostic ; une cible hors de la configuration est une

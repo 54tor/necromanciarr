@@ -7,7 +7,7 @@ import (
 	"necromanciarr/internal/store"
 )
 
-func radarrElement(adresse string) Element { return Element{"url": adresse, "apiKey": "dummy"} }
+func endpointElement(adresse string) Element { return Element{"url": adresse, "apiKey": "dummy"} }
 
 func overrideValue(t *testing.T, element Element) []byte {
 	t.Helper()
@@ -20,7 +20,7 @@ func overrideValue(t *testing.T, element Element) []byte {
 
 func TestElementID_dropsCredentialsPathAndQuery(t *testing.T) {
 	valeurAttendue := "http://example.com:7878"
-	valeurObtenue := ElementID("radarr", radarrElement("http://alice:pw@example.com:7878/x?apikey=k"))
+	valeurObtenue := ElementID("torznab", endpointElement("http://alice:pw@example.com:7878/x?apikey=k"))
 	if valeurObtenue != valeurAttendue {
 		t.Fatalf("valeurAttendue %q, valeurObtenue %q", valeurAttendue, valeurObtenue)
 	}
@@ -28,15 +28,15 @@ func TestElementID_dropsCredentialsPathAndQuery(t *testing.T) {
 
 func TestElementID_normalizesCaseAndDefaultPorts(t *testing.T) {
 	cases := map[string]string{
-		"HTTP://Radarr.Example.com:80/x?apikey=k": "http://radarr.example.com",
-		"https://example.com:443":                 "https://example.com",
-		"https://example.com:8443/path":           "https://example.com:8443",
-		"http://example.com:443":                  "http://example.com:443",
-		"http://[::1]:7878/a":                     "http://[::1]:7878",
-		"http://[::1]:80":                         "http://[::1]",
+		"HTTP://Indexer.Example.com:80/x?apikey=k": "http://indexer.example.com",
+		"https://example.com:443":                  "https://example.com",
+		"https://example.com:8443/path":            "https://example.com:8443",
+		"http://example.com:443":                   "http://example.com:443",
+		"http://[::1]:7878/a":                      "http://[::1]:7878",
+		"http://[::1]:80":                          "http://[::1]",
 	}
 	for rawURL, valeurAttendue := range cases {
-		if valeurObtenue := ElementID("radarr", radarrElement(rawURL)); valeurObtenue != valeurAttendue {
+		if valeurObtenue := ElementID("torznab", endpointElement(rawURL)); valeurObtenue != valeurAttendue {
 			t.Errorf("%s: valeurAttendue %q, valeurObtenue %q", rawURL, valeurAttendue, valeurObtenue)
 		}
 	}
@@ -46,21 +46,21 @@ func TestIsDerivableItemID_refusesAFormThatElementIDWouldNotProduce(t *testing.T
 	accepted := []string{"http://example.com", "http://example.com:7878", "http://example.com#2", "https://[::1]:8443"}
 	refused := []string{"HTTP://example.com", "http://Example.com", "http://example.com:80", "https://example.com:443", "http://example.com/x"}
 	for _, itemID := range accepted {
-		if !IsDerivableItemID("radarr", itemID) {
+		if !IsDerivableItemID("torznab", itemID) {
 			t.Errorf("valeurAttendue accepté, valeurObtenue refusé: %q", itemID)
 		}
 	}
 	for _, itemID := range refused {
-		if IsDerivableItemID("radarr", itemID) {
+		if IsDerivableItemID("torznab", itemID) {
 			t.Errorf("valeurAttendue refusé, valeurObtenue accepté: %q", itemID)
 		}
 	}
 }
 
 func TestAssignIDs_suffixesCollisionsInUpstreamOrder(t *testing.T) {
-	elements := []Element{radarrElement("http://example.com:1/a"), radarrElement("http://example.com:1/b"), radarrElement("http://example.com:1/c")}
+	elements := []Element{endpointElement("http://example.com:1/a"), endpointElement("http://example.com:1/b"), endpointElement("http://example.com:1/c")}
 	valeurAttendue := []string{"http://example.com:1", "http://example.com:1#2", "http://example.com:1#3"}
-	valeurObtenue := AssignIDs("radarr", elements)
+	valeurObtenue := AssignIDs("torznab", elements)
 	for position := range valeurAttendue {
 		if valeurObtenue[position] != valeurAttendue[position] {
 			t.Fatalf("valeurAttendue %v, valeurObtenue %v", valeurAttendue, valeurObtenue)
@@ -91,10 +91,10 @@ func TestResolveList_keepsUpstreamOrderThenAdditionsInInsertionOrder(t *testing.
 }
 
 func TestResolveList_overrideReplacesTheWholeElementAndKeepsItsID(t *testing.T) {
-	upstream := []Element{radarrElement("http://example.com:7878")}
-	remplacement := radarrElement("http://other.example.com:9")
-	overrides := []store.ConfigOverride{{List: "radarr", ItemID: "http://example.com:7878", Value: overrideValue(t, remplacement)}}
-	resolved, _ := ResolveList("radarr", upstream, overrides)
+	upstream := []Element{endpointElement("http://example.com:7878")}
+	remplacement := endpointElement("http://other.example.com:9")
+	overrides := []store.ConfigOverride{{List: "torznab", ItemID: "http://example.com:7878", Value: overrideValue(t, remplacement)}}
+	resolved, _ := ResolveList("torznab", upstream, overrides)
 	valeurObtenue := resolved[0]
 	if valeurObtenue.ItemID != "http://example.com:7878" || valeurObtenue.Element["url"] != "http://other.example.com:9" || valeurObtenue.Origin != OriginOverride {
 		t.Fatalf("valeurObtenue %+v", valeurObtenue)

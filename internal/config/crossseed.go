@@ -87,7 +87,6 @@ func importCrossSeed(options commandLine, lookup func(string) (string, bool)) (c
 // upstreamLists donne, par liste, les chaînes brutes importées qui servent d'amont aux surcharges de la base.
 func (layer crossSeedLayer) upstreamLists() map[string][]string {
 	return map[string][]string{
-		listRadarr: layer.imported.Radarr, listSonarr: layer.imported.Sonarr,
 		listTorrentClients: layer.imported.TorrentClients, listLinkDirs: layer.imported.LinkDirs,
 	}
 }

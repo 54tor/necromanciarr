@@ -15,8 +15,6 @@ import (
 
 // Types de service que l'assistant de premier lancement sait tester.
 const (
-	candidateKindRadarr      = "radarr"
-	candidateKindSonarr      = "sonarr"
 	candidateKindQbittorrent = "qbittorrent"
 	candidateKindTorznab     = "torznab"
 )
@@ -51,15 +49,13 @@ func (svc *service) TestCandidate(ctx context.Context, candidate SetupCandidate)
 
 func checkCandidate(ctx context.Context, candidate SetupCandidate, deps doctor.Deps) doctor.Result {
 	switch candidate.Kind {
-	case candidateKindQbittorrent:
-		client := config.TorrentClient{Type: candidateKindQbittorrent, BaseURL: candidate.URL, User: candidate.Username, Password: candidate.Password}
-		return doctor.CheckTorrentClient(ctx, client, deps)
 	case candidateKindTorznab:
 		indexer, _ := config.NewTorznabCandidate(candidate.Name, candidate.URL, candidate.APIKey)
 		return doctor.CheckTorznabIndexer(ctx, indexer, deps)
+	default:
+		client := config.TorrentClient{Type: candidateKindQbittorrent, BaseURL: candidate.URL, User: candidate.Username, Password: candidate.Password}
+		return doctor.CheckTorrentClient(ctx, client, deps)
 	}
-	service := config.ArrService{Kind: candidate.Kind, BaseURL: candidate.URL, APIKey: candidate.APIKey, User: candidate.Username, Password: candidate.Password}
-	return doctor.CheckArrService(ctx, service, deps)
 }
 
 func (svc *service) renderCandidateResult(outcome doctor.Result, candidate SetupCandidate) SetupTestResult {
@@ -75,16 +71,12 @@ func (svc *service) renderCandidateResult(outcome doctor.Result, candidate Setup
 
 func validateCandidate(candidate SetupCandidate) error {
 	switch candidate.Kind {
-	case candidateKindRadarr, candidateKindSonarr:
-		if candidate.APIKey == "" {
-			return fmt.Errorf("%w: %s: an API key is required", config.ErrUsage, candidate.Kind)
-		}
 	case candidateKindQbittorrent:
 	case candidateKindTorznab:
 		_, err := config.NewTorznabCandidate(candidate.Name, candidate.URL, candidate.APIKey)
 		return err
 	default:
-		return fmt.Errorf("%w: unknown kind %q (valid: radarr, sonarr, qbittorrent, torznab)", config.ErrUsage, candidate.Kind)
+		return fmt.Errorf("%w: unknown kind %q (valid: qbittorrent, torznab)", config.ErrUsage, candidate.Kind)
 	}
 	parsedURL, err := url.Parse(candidate.URL)
 	isHTTP := err == nil && (parsedURL.Scheme == "http" || parsedURL.Scheme == "https") && parsedURL.Host != ""

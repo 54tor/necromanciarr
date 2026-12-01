@@ -28,7 +28,7 @@ const (
 const collisionSuffixFormat = "%s#%d"
 
 // endpointLists sont les listes dont l'identifiant est l'adresse de l'élément.
-var endpointLists = []string{"radarr", "sonarr", "torznab", "torrentClients"}
+var endpointLists = []string{"torznab", "torrentClients"}
 
 var collisionSuffix = regexp.MustCompile(`#[0-9]+$`)
 
@@ -52,7 +52,7 @@ func ElementID(list string, element Element) string {
 		return stringField(element, "key")
 	case "fsProviders":
 		return stringField(element, "name")
-	case "radarr", "sonarr", "torznab", "torrentClients":
+	case "torznab", "torrentClients":
 		return endpointOf(stringField(element, "url"))
 	}
 	return ""

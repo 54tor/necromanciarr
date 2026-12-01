@@ -452,9 +452,9 @@ func TestApp_doctorWrapsDoctorPackage(t *testing.T) {
 	libraryDir := t.TempDir()
 	writeAgedFile(t, filepath.Join(libraryDir, "film.mkv"), []byte("x"), agedModTime)
 	settings := config.Config{
-		LibraryRoots: []string{libraryDir}, Radarr: []config.ArrService{{Kind: "radarr", BaseURL: "http://example.com:7878"}},
+		LibraryRoots: []string{libraryDir}, TorrentClients: []config.TorrentClient{{Type: "qbittorrent", BaseURL: "http://example.com:8080"}},
 	}
-	blocking := doctor.Deps{NewPinger: func(config.ArrService) doctor.Pinger { return blockingPinger{} }}
+	blocking := doctor.Deps{NewTorrentClient: func(config.TorrentClient) (doctor.TorrentClient, error) { return blockingClient{}, nil }}
 	service := New(Deps{Config: settings, DoctorDeps: blocking})
 	ctx := context.Background()
 
@@ -466,17 +466,22 @@ func TestApp_doctorWrapsDoctorPackage(t *testing.T) {
 		t.Fatalf("gotValue %v, expectedValue ErrUnknownCheck listing the valid ids", err)
 	}
 	started := time.Now()
-	report, err = service.Doctor(ctx, DoctorOptions{CheckIDs: []string{"arr:radarr:0"}, Timeout: 20 * time.Millisecond})
+	report, err = service.Doctor(ctx, DoctorOptions{CheckIDs: []string{doctor.IDQbittorrent}, Timeout: 20 * time.Millisecond})
 	if err != nil || report.Worst != doctor.Fail || report.Checks[0].Result.Code != doctor.CodeCheckTimeout || time.Since(started) > 5*time.Second {
 		t.Fatalf("gotValue %+v %v, expectedValue the check stopped by its timeout", report, err)
 	}
 }
 
-type blockingPinger struct{}
+type blockingClient struct{}
 
-func (blockingPinger) Ping(ctx context.Context) error {
+func (blockingClient) Version(ctx context.Context) (string, error) {
 	<-ctx.Done()
-	return ctx.Err()
+	return "", ctx.Err()
+}
+
+func (blockingClient) CountTorrents(ctx context.Context) (int, bool, error) {
+	<-ctx.Done()
+	return 0, false, ctx.Err()
 }
 
 func TestApp_applyWithAcceptPendingChecksKindAndDecisionBeforeAccepting(t *testing.T) {

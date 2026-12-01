@@ -56,7 +56,6 @@ func codeScenarios(t *testing.T) []codeScenario {
 		t.Fatal(err)
 	}
 	healthyDeps := Deps{
-		NewPinger: func(config.ArrService) Pinger { return fakePinger{} },
 		NewTorrentClient: func(config.TorrentClient) (TorrentClient, error) {
 			return fakeTorrentClient{version: "5", count: 2}, nil
 		},
@@ -75,7 +74,6 @@ func codeScenarios(t *testing.T) []codeScenario {
 		},
 	}
 	failingDeps := Deps{
-		NewPinger: func(config.ArrService) Pinger { return fakePinger{err: errors.New("connection refused")} },
 		NewTorrentClient: func(config.TorrentClient) (TorrentClient, error) {
 			return nil, errors.New("bad url")
 		},
@@ -92,7 +90,6 @@ func codeScenarios(t *testing.T) []codeScenario {
 		ConfigDir: t.TempDir(), DBPath: "x.db", ListenAddr: "0.0.0.0:1", AuthToken: "t",
 		LibraryRoots: []string{libraryRoot, emptyRoot, filepath.Join(emptyRoot, "absent")}, LibraryAPI: "http://example.com",
 		LinkDirs: []string{linkDirectory, filepath.Join(libraryRoot, "links"), "/home/u/absent-links"}, LinkType: "symlink",
-		Radarr:         []config.ArrService{{Kind: "radarr", BaseURL: "http://example.com", APIKey: "k"}},
 		TorrentClients: []config.TorrentClient{{Type: "qbittorrent", BaseURL: "http://example.com", ReadOnly: true}},
 		CrossSeedMode:  "delegate", CrossSeed: &config.CrossSeedDaemon{BaseURL: "http://example.com:2468"},
 		CrossSeedImport: config.CrossSeedImport{
@@ -126,16 +123,6 @@ func codeScenarios(t *testing.T) []codeScenario {
 			config.Config{TorrentClients: []config.TorrentClient{{Type: "qbittorrent", BaseURL: "http://example.com"}}},
 			Deps{NewTorrentClient: func(config.TorrentClient) (TorrentClient, error) {
 				return fakeTorrentClient{err: qbit.ErrAuthFailed}, nil
-			}},
-		},
-		{
-			"arr rejected and timed out",
-			config.Config{Radarr: []config.ArrService{{Kind: "radarr"}}, Sonarr: []config.ArrService{{Kind: "sonarr"}}},
-			Deps{NewPinger: func(service config.ArrService) Pinger {
-				if service.Kind == "radarr" {
-					return fakePinger{err: errors.Join(errors.New("x"), ErrArrAccessDenied)}
-				}
-				return fakePinger{err: context.DeadlineExceeded}
 			}},
 		},
 	}
@@ -282,8 +269,8 @@ func decodeRendered(t *testing.T, report Report, translator i18n.Translator) []m
 
 func TestDoctor_panicResultIsTranslatedAndRedacted(t *testing.T) {
 	const secret = "PANICSECRETVALUE"
-	settings := config.Config{AuthToken: secret, ListenAddr: "127.0.0.1:1", Radarr: []config.ArrService{{Kind: "radarr", BaseURL: "http://example.com"}}}
-	deps := Deps{NewPinger: func(config.ArrService) Pinger { panic("boom " + secret) }}
+	settings := config.Config{AuthToken: secret, ListenAddr: "127.0.0.1:1", TorrentClients: []config.TorrentClient{{Type: "qbittorrent", BaseURL: "http://example.com"}}}
+	deps := Deps{NewTorrentClient: func(config.TorrentClient) (TorrentClient, error) { panic("boom " + secret) }}
 
 	report := Run(context.Background(), Build(settings, deps))
 
@@ -300,8 +287,8 @@ func TestDoctor_panicResultIsTranslatedAndRedacted(t *testing.T) {
 
 func TestDoctor_knownSecretInAParamIsNeverRendered(t *testing.T) {
 	const secret = "KNOWNSECRETVALUE9"
-	settings := config.Config{Radarr: []config.ArrService{{Kind: "radarr", BaseURL: "http://example.com", APIKey: secret}}}
-	deps := Deps{NewPinger: func(config.ArrService) Pinger { return fakePinger{err: errors.New("refused for key " + secret)} }}
+	settings := config.Config{TorrentClients: []config.TorrentClient{{Type: "qbittorrent", BaseURL: "http://example.com", Password: secret}}}
+	deps := Deps{NewTorrentClient: func(config.TorrentClient) (TorrentClient, error) { return nil, errors.New("refused for key " + secret) }}
 
 	report := Run(context.Background(), Build(settings, deps))
 
@@ -330,14 +317,14 @@ func TestRender_titleStaysInTheJSONAndCodesAreNeverTranslated(t *testing.T) {
 func TestDoctor_redactsTrackerPasskeyInPanicAndDetail(t *testing.T) {
 	const passkey = `fake"pass&key/0000`
 	configDir := t.TempDir()
-	content := `{"radarr": ["http://example.com:7878?apikey=k"], "trackers": {"tracker-a": "https://tracker-a.example.com/announce?pk=fake\"pass&key/0000"}}`
+	content := `{"torrentClients": ["qbittorrent:http://example.com:8080"], "trackers": {"tracker-a": "https://tracker-a.example.com/announce?pk=fake\"pass&key/0000"}}`
 	settings, err := config.LoadWith(nil, func(string) (string, bool) { return "", false }, configDir, configtest.Opener(t, content))
 	if err != nil {
 		t.Fatal(err)
 	}
 	leak := "announce udp://tracker-a.example.com/announce?pk=" + passkey + " bare " + strings.ToUpper(passkey)
-	panicking := Deps{NewPinger: func(config.ArrService) Pinger { panic("boom " + leak) }}
-	failing := Deps{NewPinger: func(config.ArrService) Pinger { return fakePinger{err: errors.New("refused: " + leak)} }}
+	panicking := Deps{NewTorrentClient: func(config.TorrentClient) (TorrentClient, error) { panic("boom " + leak) }}
+	failing := Deps{NewTorrentClient: func(config.TorrentClient) (TorrentClient, error) { return nil, errors.New("refused: " + leak) }}
 
 	for label, deps := range map[string]Deps{"panic": panicking, "detail": failing} {
 		rendered, _ := MarshalJSONReport(Run(context.Background(), Build(settings, deps)), englishTranslator)
@@ -352,12 +339,11 @@ func TestDoctor_redactsTrackerPasskeyInPanicAndDetail(t *testing.T) {
 
 func TestConfigLoadResult_namesTheSourceOfEachList(t *testing.T) {
 	settings := config.Config{ConfigDir: "/home/u/config", Origins: []config.ValueOrigin{
-		{Key: "radarr", ItemID: "a", Origin: "crossseed"},
-		{Key: "sonarr", ItemID: "b", Origin: "crossseed"},
-		{Key: "sonarr", ItemID: "c", Origin: "added"},
+		{Key: "torrentClients", ItemID: "a", Origin: "crossseed"},
+		{Key: "torrentClients", ItemID: "b", Origin: "added"},
 		{Key: "linkDirs", Origin: "default"},
 	}}
-	valeurAttendue := map[string]string{"radarr": "cross-seed", "sonarr": "database", "torrent_clients": "none", "link_dirs": "none"}
+	valeurAttendue := map[string]string{"torrent_clients": "database", "link_dirs": "none"}
 
 	valeurObtenue := configLoadResult(settings).Detail.Params
 

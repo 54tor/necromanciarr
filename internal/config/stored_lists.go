@@ -9,10 +9,11 @@ import (
 	"necromanciarr/internal/store"
 )
 
-// upstreamLists ont un amont cross-seed ; storedOnlyLists ne viennent que de la base (tout y est ajout).
+// upstreamLists ont un amont cross-seed ; storedOnlyLists ne viennent que de la base (tout y est ajout) ; retiredLists sont les listes d'anciennes versions, lues et ignorées.
 var (
-	upstreamLists   = []string{listRadarr, listSonarr, listTorrentClients, listLinkDirs}
+	upstreamLists   = []string{listTorrentClients, listLinkDirs}
 	storedOnlyLists = []string{listTrackers, listTorznab, listFSProviders}
+	retiredLists    = []string{"radarr", "sonarr"}
 )
 
 // ListNames rend les listes admises en base : celles à amont cross-seed, puis celles de la base seule.
@@ -159,7 +160,7 @@ func containsReference(value any) bool {
 func unknownListOrphans(overrides []store.ConfigOverride) []OrphanOverride {
 	var orphans []OrphanOverride
 	for _, override := range overrides {
-		isKnownList := slices.Contains(upstreamLists, override.List) || slices.Contains(storedOnlyLists, override.List)
+		isKnownList := slices.Contains(upstreamLists, override.List) || slices.Contains(storedOnlyLists, override.List) || slices.Contains(retiredLists, override.List)
 		if !isKnownList {
 			orphans = append(orphans, OrphanOverride{List: override.List, ItemID: override.ItemID})
 		}
@@ -180,10 +181,6 @@ func listOrigins(list string, resolved []ResolvedElement) []ValueOrigin {
 func assignList(rawFile *fileConfig, list string, resolved []ResolvedElement) error {
 	var err error
 	switch list {
-	case listRadarr:
-		rawFile.Radarr, err = rawStrings(list, resolved)
-	case listSonarr:
-		rawFile.Sonarr, err = rawStrings(list, resolved)
 	case listTorrentClients:
 		rawFile.TorrentClients, err = rawStrings(list, resolved)
 	case listLinkDirs:

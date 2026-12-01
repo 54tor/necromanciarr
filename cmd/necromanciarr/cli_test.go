@@ -307,7 +307,7 @@ func TestCli_noCommandWithoutAnAction(t *testing.T) {
 
 func TestCli_neverPrintsSecrets(t *testing.T) {
 	const secret = "CLISECRETKEY"
-	configDir := writeDoctorConfig(t, `{"radarr": ["http://example.com:7878?apikey=`+secret+`"]}`)
+	configDir := writeDoctorConfig(t, `{"torrentClients": ["qbittorrent:http://alice:`+secret+`@example.com:8080"]}`)
 	leaky := errors.New("request to http://example.com/x?apikey=" + secret + " failed, key " + secret)
 	fake := &fakeService{err: leaky, status: app.Status{Warnings: []app.Warning{{Code: "warning.test", Text: "warning with " + secret}}}}
 	useFakeService(t, fake)

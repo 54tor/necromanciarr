@@ -14,53 +14,20 @@ import (
 
 const candidateAPIKey = "candidate-key-123"
 
-type countingPinger struct {
-	err   error
-	calls *int
-}
-
-func (pinger countingPinger) Ping(context.Context) error {
-	*pinger.calls++
-	return pinger.err
-}
-
-func serviceWithPinger(pingError error) (Service, *int, *config.ArrService) {
+func serviceCountingClientBuilds() (Service, *int) {
 	calls := 0
-	var seen config.ArrService
-	deps := doctor.Deps{NewPinger: func(candidate config.ArrService) doctor.Pinger {
-		seen = candidate
-		return countingPinger{err: pingError, calls: &calls}
+	deps := doctor.Deps{NewTorrentClient: func(config.TorrentClient) (doctor.TorrentClient, error) {
+		calls++
+		return fixedTorrentClient{}, nil
 	}}
-	return New(Deps{DoctorDeps: deps}), &calls, &seen
+	return New(Deps{DoctorDeps: deps}), &calls
 }
 
-func TestTestCandidate_arrRejectedKeyReturnsFailWithKeyHint(t *testing.T) {
-	service, _, _ := serviceWithPinger(doctor.ErrArrAccessDenied)
-
-	valeurObtenue, err := service.TestCandidate(context.Background(), SetupCandidate{Kind: "radarr", URL: "http://example.com:7878", APIKey: candidateAPIKey})
-
-	if err != nil || valeurObtenue.Status != doctor.Fail || valeurObtenue.Code != doctor.CodeArrKeyRejected || valeurObtenue.Hint == "" {
-		t.Fatalf("valeurObtenue %+v %v, valeurAttendue Fail with CodeArrKeyRejected and a hint", valeurObtenue, err)
-	}
-}
-
-func TestTestCandidate_arrOkReturnsOK(t *testing.T) {
-	service, _, seen := serviceWithPinger(nil)
-
-	valeurObtenue, err := service.TestCandidate(context.Background(), SetupCandidate{Kind: "sonarr", URL: "http://example.com:8989", APIKey: candidateAPIKey})
-
-	isExpected := err == nil && valeurObtenue.Status == doctor.OK && seen.Kind == "sonarr" && seen.BaseURL == "http://example.com:8989" && seen.APIKey == candidateAPIKey
-	if !isExpected {
-		t.Fatalf("valeurObtenue %+v %v seen %+v, valeurAttendue OK for the sonarr candidate", valeurObtenue, err, seen)
-	}
-}
-
-func TestTestCandidate_emptyAPIKeyOrBadURLIsUsageErrorWithoutNetwork(t *testing.T) {
-	service, calls, _ := serviceWithPinger(nil)
+func TestTestCandidate_badURLIsUsageErrorWithoutNetwork(t *testing.T) {
+	service, calls := serviceCountingClientBuilds()
 	candidates := []SetupCandidate{
-		{Kind: "radarr", URL: "http://example.com:7878", APIKey: ""},
-		{Kind: "radarr", URL: "ftp://example.com", APIKey: candidateAPIKey},
-		{Kind: "radarr", URL: "example.com:7878", APIKey: candidateAPIKey},
+		{Kind: "qbittorrent", URL: "ftp://example.com", Password: candidateAPIKey},
+		{Kind: "qbittorrent", URL: "example.com:8080", Password: candidateAPIKey},
 		{Kind: "qbittorrent", URL: "", Username: "alice"},
 	}
 	for _, candidate := range candidates {
@@ -70,17 +37,28 @@ func TestTestCandidate_emptyAPIKeyOrBadURLIsUsageErrorWithoutNetwork(t *testing.
 		}
 	}
 	if *calls != 0 {
-		t.Fatalf("valeurObtenue %d pings, valeurAttendue none", *calls)
+		t.Fatalf("valeurObtenue %d client builds, valeurAttendue none", *calls)
 	}
 }
 
 func TestTestCandidate_unknownKindIsUsageError(t *testing.T) {
-	service, calls, _ := serviceWithPinger(nil)
+	service, calls := serviceCountingClientBuilds()
 
 	_, err := service.TestCandidate(context.Background(), SetupCandidate{Kind: "lidarr", URL: "http://example.com", APIKey: candidateAPIKey})
 
 	if !errors.Is(err, config.ErrUsage) || *calls != 0 {
-		t.Fatalf("valeurObtenue %v with %d pings, valeurAttendue a usage error and no ping", err, *calls)
+		t.Fatalf("valeurObtenue %v with %d client builds, valeurAttendue a usage error and no build", err, *calls)
+	}
+}
+
+func TestSetupCandidate_refusesRadarrAndSonarr(t *testing.T) {
+	service, calls := serviceCountingClientBuilds()
+	for _, kind := range []string{"radarr", "sonarr"} {
+		_, err := service.TestCandidate(context.Background(), SetupCandidate{Kind: kind, URL: "http://example.com:7878", APIKey: candidateAPIKey})
+
+		if !errors.Is(err, config.ErrUsage) || strings.Contains(err.Error(), candidateAPIKey) || *calls != 0 {
+			t.Fatalf("%s: valeurObtenue %v with %d client builds, valeurAttendue a usage error and no build", kind, err, *calls)
+		}
 	}
 }
 

@@ -9,8 +9,6 @@ import (
 )
 
 const (
-	listRadarr         = "radarr"
-	listSonarr         = "sonarr"
 	listTorrentClients = "torrentClients"
 	listLinkDirs       = "linkDirs"
 	listTrackers       = "trackers"
@@ -37,12 +35,10 @@ func invalidElement(list, reason string) error {
 	return fmt.Errorf("%w: %s: %s", ErrInvalidElement, list, reason)
 }
 
-// ElementFromRaw décompose la chaîne brute d'une liste en élément ; seules radarr, sonarr, torrentClients, linkDirs et
+// ElementFromRaw décompose la chaîne brute d'une liste en élément ; seules torrentClients, linkDirs et
 // torznab ont une forme chaîne.
 func ElementFromRaw(list, raw string) (Element, error) {
 	switch list {
-	case listRadarr, listSonarr:
-		return arrElementFromRaw(list, raw)
 	case listTorrentClients:
 		return clientElementFromRaw(raw)
 	case listLinkDirs:
@@ -51,18 +47,6 @@ func ElementFromRaw(list, raw string) (Element, error) {
 		return torznabElementFromRaw(raw)
 	}
 	return nil, invalidElement(list, "no raw string form")
-}
-
-func arrElementFromRaw(list, raw string) (Element, error) {
-	service, err := ParseArrService(list, raw)
-	if err != nil {
-		return nil, invalidElement(list, reasonUnreadableRaw)
-	}
-	plainURL, proxyKey := splitProxyKey(service.BaseURL)
-	element := Element{fieldURL: plainURL, fieldAPIKey: service.APIKey}
-	addCredentials(element, service.User, service.Password)
-	addProxyKey(element, proxyKey)
-	return element, nil
 }
 
 func clientElementFromRaw(raw string) (Element, error) {
@@ -90,8 +74,6 @@ func addCredentials(element Element, user, password string) {
 // (objet à une clé, assemblable par TrackersSection), torznab et fsProviders.
 func RawFromElement(list string, element Element) (any, error) {
 	switch list {
-	case listRadarr, listSonarr:
-		return arrRawFromElement(list, element)
 	case listTorrentClients:
 		return clientRawFromElement(element)
 	case listLinkDirs:
@@ -135,19 +117,6 @@ func urlWithCredentials(list string, element Element) (*url.URL, error) {
 		parsedURL.User = url.User(user)
 	}
 	return parsedURL, nil
-}
-
-func arrRawFromElement(list string, element Element) (string, error) {
-	apiKey, err := requiredString(list, element, fieldAPIKey)
-	if err != nil {
-		return "", err
-	}
-	parsedURL, err := urlWithCredentials(list, element)
-	if err != nil {
-		return "", err
-	}
-	parsedURL.RawQuery = url.Values{apiKeyQueryParam: {apiKey}}.Encode()
-	return parsedURL.String(), nil
 }
 
 func clientRawFromElement(element Element) (string, error) {

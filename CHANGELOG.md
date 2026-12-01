@@ -95,6 +95,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
 ### Removed
 - Radarr and Sonarr are no longer called: the scan reads title, year, season and episode from the file names, and indexers are searched by title text only.
+- The Radarr and Sonarr settings, their `doctor` checks (`arr:<kind>:<rank>`), the setup test for them, the `unidentified_files` and `unidentified_samples` result fields and the CLI examples are removed; `radarr` and `sonarr` entries in a cross-seed `config.js` or in stored rows are ignored without error.
 - **Breaking:** `config.json` is no longer read and `config.example.json` is gone: enter the configuration again in the database (Configuration page or `config` commands). `${VAR}` references are no longer interpolated and are refused in stored values: store the value itself, secrets being sealed.
 
 ### Security

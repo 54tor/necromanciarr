@@ -19,7 +19,7 @@ func TestRun_unknownSubcommandPrintsUsageAndExits2(t *testing.T) {
 }
 
 func TestRun_configCheckPrintsRedactedConfigAndFailsOnError(t *testing.T) {
-	configDir := writeDoctorConfig(t, `{"radarr": ["http://example.com:7878?apikey=secret-value"]}`)
+	configDir := writeDoctorConfig(t, `{"torrentClients": ["qbittorrent:http://alice:secret-value@example.com:8080"]}`)
 	var stdout, stderr bytes.Buffer
 
 	exitCode := run([]string{"config", "check", "--config-dir", configDir}, &stdout, &stderr)

@@ -8,16 +8,6 @@ import (
 	"testing"
 )
 
-func TestElementFromRaw_splitsTheAPIKeyOutOfTheURL(t *testing.T) {
-	valeurAttendue := Element{"url": "http://h:7878", "apiKey": "dummy-key"}
-
-	valeurObtenue, err := ElementFromRaw("radarr", "http://h:7878?apikey=dummy-key")
-
-	if err != nil || !reflect.DeepEqual(valeurObtenue, valeurAttendue) {
-		t.Fatalf("attendu %v, obtenu %v (%v)", valeurAttendue, valeurObtenue, err)
-	}
-}
-
 func TestElementFromRaw_splitsClientAndLinkDir(t *testing.T) {
 	clientAttendu := Element{"type": "qbittorrent", "readOnly": true, "url": "http://h:8080", "user": "alice", "password": "pw"}
 	clientObtenu, err := ElementFromRaw("torrentClients", "qbittorrent:readonly:http://alice:pw@h:8080")
@@ -30,10 +20,8 @@ func TestElementFromRaw_splitsClientAndLinkDir(t *testing.T) {
 	}
 }
 
-func TestRawFromElement_roundTripsRadarrSonarrAndClients(t *testing.T) {
+func TestRawFromElement_roundTripsClientsAndLinkDirs(t *testing.T) {
 	cas := []struct{ liste, brut string }{
-		{"radarr", "http://h:7878?apikey=dummy-key"},
-		{"sonarr", "https://alice:p%40ss%3Aw@h:8989/sonarr?apikey=k%26x"},
 		{"torrentClients", "qbittorrent:http://alice:p%40ss%3Aw@h:8080"},
 		{"torrentClients", "qbittorrent:readonly:http://h:8080"},
 		{"linkDirs", "/data/links"},
@@ -78,12 +66,6 @@ func TestRawFromElement_feedsTheExistingParsers(t *testing.T) {
 		t.Fatalf("fsProviders obtenu %+v (%v)", fournisseurs, err)
 	}
 
-	brutArr, _ := RawFromElement("radarr", Element{"url": "http://h:7878", "apiKey": "dummy-key"})
-	services, err := parseArrServices("radarr", []string{brutArr.(string)})
-	if err != nil || services[0].APIKey != "dummy-key" || services[0].BaseURL != "http://h:7878" {
-		t.Fatalf("radarr obtenu %+v (%v)", services, err)
-	}
-
 	brutClient, _ := RawFromElement("torrentClients", Element{"type": "qbittorrent", "url": "http://h:8080", "user": "alice", "password": "pw"})
 	clients, err := parseTorrentClients([]string{brutClient.(string)})
 	if err != nil || clients[0].User != "alice" || clients[0].Password != "pw" {
@@ -94,8 +76,6 @@ func TestRawFromElement_feedsTheExistingParsers(t *testing.T) {
 func TestElementFromRaw_errorNeverContainsTheRawValue(t *testing.T) {
 	const secret = "dummy-secret-value"
 	cas := []struct{ liste, brut string }{
-		{"radarr", "http://h:7878?apikey=" + secret + "&other=1"},
-		{"sonarr", "ftp://h?apikey=" + secret},
 		{"torrentClients", "qbittorrent:http://alice:" + secret + "@h:8080?x=1"},
 		{"torrentClients", "qbittorrent:http://alice:" + secret + "/x@h:8080"},
 	}

@@ -48,10 +48,10 @@ func TestFieldSealer_roundTripsEveryListSecretField(t *testing.T) {
 
 func TestFieldSealer_wrongKeyReturnsSealedSecretUnreadable(t *testing.T) {
 	element := map[string]any{"apiKey": dummySecret}
-	if err := newTestFieldSealer(t, 1).SealElement("radarr", "item-1", element); err != nil {
+	if err := newTestFieldSealer(t, 1).SealElement("torznab", "item-1", element); err != nil {
 		t.Fatalf("sealElement: %v", err)
 	}
-	erreurObtenue := newTestFieldSealer(t, 2).OpenElement("radarr", "item-1", element)
+	erreurObtenue := newTestFieldSealer(t, 2).OpenElement("torznab", "item-1", element)
 	if !errors.Is(erreurObtenue, ErrSealedSecretUnreadable) {
 		t.Fatalf("valeurAttendue ErrSealedSecretUnreadable, valeurObtenue %v", erreurObtenue)
 	}
@@ -63,10 +63,10 @@ func TestFieldSealer_wrongKeyReturnsSealedSecretUnreadable(t *testing.T) {
 func TestFieldSealer_bindsTheCiphertextToItsItem(t *testing.T) {
 	sealer := newTestFieldSealer(t, 1)
 	element := map[string]any{"apiKey": dummySecret}
-	if err := sealer.SealElement("radarr", "item-1", element); err != nil {
+	if err := sealer.SealElement("torznab", "item-1", element); err != nil {
 		t.Fatalf("sealElement: %v", err)
 	}
-	erreurObtenue := sealer.OpenElement("radarr", "item-2", element)
+	erreurObtenue := sealer.OpenElement("torznab", "item-2", element)
 	if !errors.Is(erreurObtenue, ErrSealedSecretUnreadable) {
 		t.Fatalf("valeurAttendue ErrSealedSecretUnreadable, valeurObtenue %v", erreurObtenue)
 	}
@@ -75,7 +75,7 @@ func TestFieldSealer_bindsTheCiphertextToItsItem(t *testing.T) {
 func TestFieldSealer_leavesNonSecretFieldsUntouched(t *testing.T) {
 	sealer := newTestFieldSealer(t, 1)
 	element := map[string]any{"name": "visible", "apiKey": "", "port": 7878}
-	if err := sealer.SealElement("radarr", "item-1", element); err != nil {
+	if err := sealer.SealElement("torznab", "item-1", element); err != nil {
 		t.Fatalf("sealElement: %v", err)
 	}
 	if element["name"] != "visible" || element["port"] != 7878 {
@@ -130,7 +130,7 @@ func TestFieldSealer_nilSealerRefusesToSeal(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewSecretSealer(nil): %v", err)
 	}
-	erreurObtenue := sealer.SealElement("radarr", "item-1", map[string]any{"apiKey": dummySecret})
+	erreurObtenue := sealer.SealElement("torznab", "item-1", map[string]any{"apiKey": dummySecret})
 	if !errors.Is(erreurObtenue, ErrSecretKeyMissing) || !errors.Is(erreurObtenue, ErrUsage) {
 		t.Fatalf("valeurAttendue ErrSecretKeyMissing rattachée à ErrUsage, valeurObtenue %v", erreurObtenue)
 	}
@@ -155,7 +155,7 @@ func TestFieldSealer_rejectsANonStringSecretField(t *testing.T) {
 	}
 	for nomCas, valeurInvalide := range valeursInvalides {
 		element := map[string]any{"apiKey": valeurInvalide}
-		erreurObtenue := sealer.SealElement("radarr", "item-1", element)
+		erreurObtenue := sealer.SealElement("torznab", "item-1", element)
 		if !errors.Is(erreurObtenue, ErrUsage) {
 			t.Fatalf("%s: valeurAttendue une erreur d'usage, valeurObtenue %v", nomCas, erreurObtenue)
 		}

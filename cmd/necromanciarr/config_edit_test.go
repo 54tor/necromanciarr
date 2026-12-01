@@ -9,9 +9,9 @@ import (
 )
 
 const (
-	testRadarrURL    = "http://example.com:7878"
-	testRadarrAPIKey = "dummy-radarr-key-0000"
-	sealedMark       = "sealed:v1:"
+	testClientURL  = "http://example.com:8080"
+	testClientPass = "dummy-client-pass-0000"
+	sealedMark     = "sealed:v1:"
 )
 
 // useEnvironment remplace l'environnement lu par loadConfig : celui de la machine ne doit pas changer le test.
@@ -33,8 +33,8 @@ func useStdin(t *testing.T, content string) {
 	t.Cleanup(func() { stdin = previousStdin })
 }
 
-func radarrElement() string {
-	return `{"url": "` + testRadarrURL + `", "apiKey": "` + testRadarrAPIKey + `"}`
+func clientElement() string {
+	return `{"type": "qbittorrent", "url": "` + testClientURL + `", "password": "` + testClientPass + `"}`
 }
 
 func TestConfigCommand_setThenGetRoundTrips(t *testing.T) {
@@ -57,27 +57,27 @@ func TestConfigCommand_setThenGetRoundTrips(t *testing.T) {
 func TestConfigCommand_neverPrintsASealedSecret(t *testing.T) {
 	useEnvironment(t, map[string]string{"NECROMANCIARR_SECRET_KEY": fakeSecretKey})
 	configDir := writeDoctorConfig(t, `{}`)
-	useStdin(t, radarrElement())
+	useStdin(t, clientElement())
 
-	saved := runCli(t, configDir, "config", "item", "set", "radarr", testRadarrURL, "--element-stdin")
+	saved := runCli(t, configDir, "config", "item", "set", "torrentClients", testClientURL, "--element-stdin")
 	whole := runCli(t, configDir, "config", "get", "--json")
-	list := runCli(t, configDir, "config", "get", "radarr")
+	list := runCli(t, configDir, "config", "get", "torrentClients")
 
 	if saved.exitCode != successExitCode || whole.exitCode != successExitCode || list.exitCode != successExitCode {
 		t.Fatalf("exit codes %d %d %d, stderr %q %q", saved.exitCode, whole.exitCode, list.exitCode, saved.stderr, whole.stderr)
 	}
 	for _, printed := range []string{saved.stdout, saved.stderr, whole.stdout, whole.stderr, list.stdout, list.stderr} {
-		if strings.Contains(printed, testRadarrAPIKey) || strings.Contains(printed, sealedMark) {
+		if strings.Contains(printed, testClientPass) || strings.Contains(printed, sealedMark) {
 			t.Fatalf("valeurObtenue %q, valeurAttendue ni le secret ni sa forme scellée", printed)
 		}
 	}
 	var view app.ConfigView
-	if err := json.Unmarshal([]byte(whole.stdout), &view); err != nil || len(view.Lists["radarr"]) != 1 {
-		t.Fatalf("valeurObtenue %q (%v), valeurAttendue un élément radarr", whole.stdout, err)
+	if err := json.Unmarshal([]byte(whole.stdout), &view); err != nil || len(view.Lists["torrentClients"]) != 1 {
+		t.Fatalf("valeurObtenue %q (%v), valeurAttendue un élément torrentClients", whole.stdout, err)
 	}
-	apiKey, isPresent := view.Lists["radarr"][0].Element["apiKey"]
-	if !isPresent || apiKey != nil {
-		t.Fatalf("valeurObtenue apiKey %v (présent %v), valeurAttendue un champ présent et null", apiKey, isPresent)
+	passwordField, isPresent := view.Lists["torrentClients"][0].Element["password"]
+	if !isPresent || passwordField != nil {
+		t.Fatalf("valeurObtenue passwordField %v (présent %v), valeurAttendue un champ présent et null", passwordField, isPresent)
 	}
 }
 
@@ -86,12 +86,12 @@ func TestConfigCommand_secretWithoutKeyIsRefusedInTheLanguageWithoutTheSecret(t 
 	configDir := writeDoctorConfig(t, `{}`)
 	valeurAttendue := "NECROMANCIARR_SECRET_KEY is required to store a secret: nothing was written"
 
-	refused := runCli(t, configDir, "config", "item", "set", "radarr", testRadarrURL, radarrElement())
+	refused := runCli(t, configDir, "config", "item", "set", "torrentClients", testClientURL, clientElement())
 
 	if refused.exitCode != failureExitCode || !strings.Contains(refused.stderr, valeurAttendue) {
 		t.Fatalf("valeurObtenue exit %d stderr %q, valeurAttendue exit 1 et %q", refused.exitCode, refused.stderr, valeurAttendue)
 	}
-	if strings.Contains(refused.stderr+refused.stdout, testRadarrAPIKey) {
+	if strings.Contains(refused.stderr+refused.stdout, testClientPass) {
 		t.Fatalf("valeurObtenue %q, valeurAttendue aucun secret", refused.stderr)
 	}
 }
@@ -112,12 +112,12 @@ func TestConfigCommand_valueStdinReachesTheService(t *testing.T) {
 func TestConfigCommand_elementStdinReachesTheService(t *testing.T) {
 	fake := &fakeService{}
 	useFakeService(t, fake)
-	useStdin(t, radarrElement())
+	useStdin(t, clientElement())
 
-	result := runCli(t, writeDoctorConfig(t, `{}`), "config", "item", "set", "radarr", testRadarrURL, "--element-stdin")
+	result := runCli(t, writeDoctorConfig(t, `{}`), "config", "item", "set", "torrentClients", testClientURL, "--element-stdin")
 
-	if valeurObtenue := fake.lastElement["url"]; result.exitCode != successExitCode || valeurObtenue != testRadarrURL {
-		t.Fatalf("valeurObtenue %v (exit %d, %s), valeurAttendue %q", valeurObtenue, result.exitCode, result.stderr, testRadarrURL)
+	if valeurObtenue := fake.lastElement["url"]; result.exitCode != successExitCode || valeurObtenue != testClientURL {
+		t.Fatalf("valeurObtenue %v (exit %d, %s), valeurAttendue %q", valeurObtenue, result.exitCode, result.stderr, testClientURL)
 	}
 }
 
@@ -130,8 +130,8 @@ func TestConfigCommand_usageErrorsExitWithCodeTwoWithoutCallingTheService(t *tes
 		{"key missing", []string{"config", "set"}},
 		{"value both as argument and stdin", []string{"config", "set", "linkCategory", `"a"`, "--value-stdin"}},
 		{"value not JSON", []string{"config", "set", "linkCategory", "not-json"}},
-		{"element not an object", []string{"config", "item", "set", "radarr", testRadarrURL, `["a"]`}},
-		{"element missing", []string{"config", "item", "set", "radarr", testRadarrURL}},
+		{"element not an object", []string{"config", "item", "set", "torrentClients", testClientURL, `["a"]`}},
+		{"element missing", []string{"config", "item", "set", "torrentClients", testClientURL}},
 		{"unknown flag", []string{"config", "unset", "linkCategory", "--bogus"}},
 		{"unknown key filter", []string{"config", "get", "notASetting"}},
 	}

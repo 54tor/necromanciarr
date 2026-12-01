@@ -19,7 +19,7 @@ import (
 	"necromanciarr/internal/store"
 )
 
-// Identifiants stables des contrôles ; ceux des instances Radarr et Sonarr sont « arr:<kind>:<rang> ».
+// Identifiants stables des contrôles .
 const (
 	IDConfig        = "config"
 	IDConfigDir     = "config-dir"
@@ -34,11 +34,6 @@ const (
 	IDDedupe        = "dedupe"
 	separatorDetail = "; "
 )
-
-// Pinger vérifie qu'un service répond et accepte ses identifiants.
-type Pinger interface {
-	Ping(ctx context.Context) error
-}
 
 // Searcher interroge le library provider.
 type Searcher interface {
@@ -55,7 +50,6 @@ type TorrentClient interface {
 // Deps permet de remplacer chaque accès extérieur ; un champ nil prend la valeur de production.
 type Deps struct {
 	NewSearcher      func(settings config.Config) (Searcher, error)
-	NewPinger        func(service config.ArrService) Pinger
 	NewTorrentClient func(client config.TorrentClient) (TorrentClient, error)
 	OpenStore        func(path string) (io.Closer, error)
 	Reachable        func(ctx context.Context, baseURL string) bool
@@ -82,9 +76,6 @@ type Deps struct {
 func (deps Deps) withDefaults() Deps {
 	if deps.NewSearcher == nil {
 		deps.NewSearcher = func(settings config.Config) (Searcher, error) { return libraryprovider.NewFromConfig(settings) }
-	}
-	if deps.NewPinger == nil {
-		deps.NewPinger = newArrPinger
 	}
 	if deps.NewTorrentClient == nil {
 		deps.NewTorrentClient = func(client config.TorrentClient) (TorrentClient, error) { return qbit.NewFromConfig(client) }
@@ -134,7 +125,6 @@ func Build(settings config.Config, deps Deps) []Check {
 		newCheck(IDLibraryRoots, i18n.KeyDoctorTitleLibraryRoots, func(ctx context.Context) Result { return checkLibraryRoots(ctx, settings, deps) }),
 		newCheck(IDLibraryAPI, i18n.KeyDoctorTitleLibraryAPI, func(ctx context.Context) Result { return checkLibraryAPI(ctx, settings, deps) }),
 	}
-	checks = append(checks, arrChecks(settings, deps)...)
 	checks = append(checks, sourceChecks(settings, deps)...)
 	checks = append(checks, secretKeyChecks(settings, deps)...)
 	checks = append(checks, sftpChecks(settings, deps)...)
@@ -240,7 +230,7 @@ func listSource(origins []config.ValueOrigin, list string) string {
 func configLoadResult(settings config.Config) Result {
 	origins := settings.Origins
 	params := []string{
-		"dir", settings.ConfigDir, "radarr", listSource(origins, "radarr"), "sonarr", listSource(origins, "sonarr"),
+		"dir", settings.ConfigDir,
 		"torrent_clients", listSource(origins, "torrentClients"), "link_dirs", listSource(origins, "linkDirs"),
 	}
 	if settings.WorkingDirDotEnv {

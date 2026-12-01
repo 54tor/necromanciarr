@@ -64,8 +64,6 @@ type Config struct {
 	LibraryAPI         string          `json:"libraryApi"`
 	LibraryRoots       []string        `json:"libraryRoots"`
 	PathRules          []PathRule      `json:"pathMappings"`
-	Radarr             []ArrService    `json:"radarr"`
-	Sonarr             []ArrService    `json:"sonarr"`
 	TorrentClients     []TorrentClient `json:"torrentClients"`
 	// Torznab liste les indexeurs de secours ; Prowlarr (URL de l'API native, clé comprise) ne sert qu'à doctor ;
 	// SourceOrder range les sources (provider d'abord).
@@ -121,8 +119,6 @@ type fileConfig struct {
 	LibraryToken       string            `json:"libraryToken"`
 	LibraryRoots       []string          `json:"libraryRoots"`
 	PathMappings       []PathRule        `json:"pathMappings"`
-	Radarr             []string          `json:"radarr"`
-	Sonarr             []string          `json:"sonarr"`
 	TorrentClients     []string          `json:"torrentClients"`
 	Torznab            []json.RawMessage `json:"torznab"`
 	Trackers           json.RawMessage   `json:"trackers"`
@@ -401,12 +397,6 @@ func buildConfig(rawFile fileConfig) (Config, error) {
 	if loadedConfig.FSProviders, err = parseFSProviders(rawFile.FSProviders); err != nil {
 		return Config{}, err
 	}
-	if loadedConfig.Radarr, err = parseArrServices("radarr", rawFile.Radarr); err != nil {
-		return Config{}, err
-	}
-	if loadedConfig.Sonarr, err = parseArrServices("sonarr", rawFile.Sonarr); err != nil {
-		return Config{}, err
-	}
 	if loadedConfig.TorrentClients, err = parseTorrentClients(rawFile.TorrentClients); err != nil {
 		return Config{}, err
 	}
@@ -472,18 +462,6 @@ func parseDedupe(rawDedupe fileDedupe) (Dedupe, error) {
 		parsed.MinFileAge = minFileAge
 	}
 	return parsed, nil
-}
-
-func parseArrServices(kind string, rawServices []string) ([]ArrService, error) {
-	var services []ArrService
-	for serviceIndex, rawService := range rawServices {
-		service, err := ParseArrService(kind, rawService)
-		if err != nil {
-			return nil, fmt.Errorf("%s[%d]: %w", kind, serviceIndex, err)
-		}
-		services = append(services, service)
-	}
-	return services, nil
 }
 
 func applyDefaults(target *Config) {

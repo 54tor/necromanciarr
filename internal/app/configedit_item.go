@@ -13,7 +13,7 @@ import (
 // destinationFields désignent la destination des secrets d'un élément (url en clair, et la clé de proxy qui choisit la
 // cible derrière le proxy) : un secret omis n'y est jamais reconduit vers une autre destination.
 var destinationFields = map[string][]string{
-	"radarr": {"url", "proxyKey"}, "sonarr": {"url", "proxyKey"}, "torrentClients": {"url", "proxyKey"}, "torznab": {"url"},
+	"torrentClients": {"url", "proxyKey"}, "torznab": {"url"},
 	"fsProviders": {"address"},
 }
 

@@ -315,12 +315,12 @@ func TestChecks_libraryApiSizeFilterIsNotVerifiableWithoutUsableResults(t *testi
 
 func TestRun_panicMessageNeverLeaksABareSecret(t *testing.T) {
 	const bareSecret = "BAREPANICTOKEN9"
-	settings := config.Config{AuthToken: bareSecret, ListenAddr: "127.0.0.1:1", Radarr: []config.ArrService{{Kind: "radarr", BaseURL: "http://example.com", APIKey: "LONGARRKEY1"}}}
-	deps := Deps{NewPinger: func(config.ArrService) Pinger { panic("boom " + bareSecret) }}
+	settings := config.Config{AuthToken: bareSecret, ListenAddr: "127.0.0.1:1", TorrentClients: []config.TorrentClient{{Type: "qbittorrent", BaseURL: "http://example.com"}}}
+	deps := Deps{NewTorrentClient: func(config.TorrentClient) (TorrentClient, error) { panic("boom " + bareSecret) }}
 
 	report := Run(context.Background(), Build(settings, deps))
 
-	arrResult := resultOf(t, report, "arr:radarr:0")
+	arrResult := resultOf(t, report, IDQbittorrent)
 	rendered, _ := MarshalJSONReport(report, englishTranslator)
 	if arrResult.Result.Status != Fail || strings.Contains(string(rendered), bareSecret) || !strings.Contains(detailOf(arrResult.Result), "check panicked") {
 		t.Fatalf("gotValue %s", rendered)
@@ -447,10 +447,6 @@ func TestChecks_libraryRootsWarnsWhenEmptyAndFailsWhenMissing(t *testing.T) {
 	}
 }
 
-type fakePinger struct{ err error }
-
-func (pinger fakePinger) Ping(context.Context) error { return pinger.err }
-
 type fakeTorrentClient struct {
 	version string
 	err     error
@@ -465,16 +461,14 @@ func (client fakeTorrentClient) CountTorrents(context.Context) (int, bool, error
 	return min(client.count, qbit.TorrentPageSize), client.count >= qbit.TorrentPageSize, nil
 }
 
-func TestChecks_arrAndQbittorrentReportServiceState(t *testing.T) {
+func TestChecks_qbittorrentReportsServiceState(t *testing.T) {
 	settings := config.Config{
-		Radarr:         []config.ArrService{{Kind: "radarr", BaseURL: "http://example.com", APIKey: "k"}},
 		TorrentClients: []config.TorrentClient{{Type: "qbittorrent", ReadOnly: true, BaseURL: "http://example.com"}},
 		CrossSeedImport: config.CrossSeedImport{
 			UnsupportedTorrentClients: []config.UnsupportedClient{{Index: 1, Type: "deluge"}},
 		},
 	}
 	deps := Deps{
-		NewPinger: func(config.ArrService) Pinger { return fakePinger{} },
 		NewTorrentClient: func(config.TorrentClient) (TorrentClient, error) {
 			return fakeTorrentClient{version: "2.9.3", count: 3}, nil
 		},
@@ -482,9 +476,6 @@ func TestChecks_arrAndQbittorrentReportServiceState(t *testing.T) {
 
 	report := Run(context.Background(), Build(settings, deps))
 
-	if resultOf(t, report, "arr:radarr:0").Result.Status != OK {
-		t.Fatalf("arr: %+v", resultOf(t, report, "arr:radarr:0"))
-	}
 	qbitResult := resultOf(t, report, IDQbittorrent)
 	for _, expectedFragment := range []string{"API 2.9.3", "torrents: 3", "read-only", `type "deluge"`} {
 		if !strings.Contains(detailOf(qbitResult.Result), expectedFragment) {
@@ -551,8 +542,6 @@ func TestReport_neverContainsSecrets(t *testing.T) {
 	const (
 		authSecret     = "AUTHSECRET1"
 		providerSecret = "PROVIDERSECRET2"
-		arrSecret      = "ARRSECRET3"
-		arrPassword    = "ARRPASSWORD4"
 		proxySecret    = "QUIPROXYKEY5"
 		clientPassword = "CLIENTPASSWORD6"
 		daemonSecret   = "DAEMONSECRET7"
@@ -561,7 +550,6 @@ func TestReport_neverContainsSecrets(t *testing.T) {
 	settings := config.Config{
 		ListenAddr: "0.0.0.0:1", AuthToken: authSecret, LibraryProviderToken: providerSecret,
 		LibraryAPI: "http://example.com?token=" + providerSecret,
-		Radarr:     []config.ArrService{{Kind: "radarr", BaseURL: "http://example.com/arr", APIKey: arrSecret, Password: arrPassword}},
 		TorrentClients: []config.TorrentClient{{
 			Type: "qbittorrent", Password: clientPassword,
 			BaseURL: "http://qui.example.com/proxy/" + proxySecret + "/qbittorrent",
@@ -571,11 +559,10 @@ func TestReport_neverContainsSecrets(t *testing.T) {
 		CrossSeedMode: "auto", ConfigDir: t.TempDir(), DBPath: "x.db",
 	}
 	leaky := func(text string) error {
-		return errors.New(text + " http://qui.example.com/proxy/" + proxySecret + "/q?apikey=" + arrSecret + " " + providerSecret + " " + authSecret)
+		return errors.New(text + " http://qui.example.com/proxy/" + proxySecret + "/q?apikey=" + clientPassword + " " + providerSecret + " " + authSecret)
 	}
 	deps := Deps{
 		NewSearcher:      func(config.Config) (Searcher, error) { return nil, leaky("provider") },
-		NewPinger:        func(config.ArrService) Pinger { return fakePinger{err: leaky("arr " + arrPassword)} },
 		NewTorrentClient: func(config.TorrentClient) (TorrentClient, error) { return nil, leaky("qbit " + clientPassword) },
 		OpenStore:        func(string) (io.Closer, error) { return nil, leaky("db " + daemonSecret) },
 		DescribeMounts: func(context.Context, []config.FSProvider) ([]hashsource.ProviderMountReport, error) {
@@ -589,7 +576,7 @@ func TestReport_neverContainsSecrets(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, secret := range []string{authSecret, providerSecret, arrSecret, arrPassword, proxySecret, clientPassword, daemonSecret, rcPassword} {
+	for _, secret := range []string{authSecret, providerSecret, proxySecret, clientPassword, daemonSecret, rcPassword} {
 		if strings.Contains(string(rendered), secret) {
 			t.Fatalf("secret %q leaked in %s", secret, rendered)
 		}
@@ -599,14 +586,14 @@ func TestReport_neverContainsSecrets(t *testing.T) {
 	}
 }
 
-func panickingArrDeps(message string) Deps {
-	return Deps{NewPinger: func(config.ArrService) Pinger { panic(message) }}
+func panickingClientDeps(message string) Deps {
+	return Deps{NewTorrentClient: func(config.TorrentClient) (TorrentClient, error) { panic(message) }}
 }
 
 func panicSettings(secret string) config.Config {
 	return config.Config{
 		AuthToken: secret, ListenAddr: "127.0.0.1:1",
-		Radarr: []config.ArrService{{Kind: "radarr", BaseURL: "http://example.com", APIKey: "LONGARRKEY1"}},
+		TorrentClients: []config.TorrentClient{{Type: "qbittorrent", BaseURL: "http://example.com"}},
 	}
 }
 
@@ -614,18 +601,18 @@ func TestRun_panicSecretStraddlingTheCutIsFullyRedacted(t *testing.T) {
 	const secret = "straddle-secret-value"
 	message := strings.Repeat("a", 190) + secret
 
-	report := Run(context.Background(), Build(panicSettings(secret), panickingArrDeps(message)))
+	report := Run(context.Background(), Build(panicSettings(secret), panickingClientDeps(message)))
 
-	detail := detailOf(resultOf(t, report, "arr:radarr:0").Result)
+	detail := detailOf(resultOf(t, report, IDQbittorrent).Result)
 	if strings.Contains(detail, secret[:4]) {
 		t.Fatalf("fragment of the secret survived: %q", detail)
 	}
 }
 
 func TestRun_panicMessageIsCappedAt200Runes(t *testing.T) {
-	report := Run(context.Background(), Build(panicSettings("UNRELATEDTOKEN1"), panickingArrDeps(strings.Repeat("x", 500))))
+	report := Run(context.Background(), Build(panicSettings("UNRELATEDTOKEN1"), panickingClientDeps(strings.Repeat("x", 500))))
 
-	if gotValue := strings.Count(detailOf(resultOf(t, report, "arr:radarr:0").Result), "x"); gotValue != maxPanicMessageRunes {
+	if gotValue := strings.Count(detailOf(resultOf(t, report, IDQbittorrent).Result), "x"); gotValue != maxPanicMessageRunes {
 		t.Fatalf("expectedValue %d, gotValue %d", maxPanicMessageRunes, gotValue)
 	}
 }
@@ -778,5 +765,15 @@ func TestChecks_linkFeasibilityOffersNoFixForAMissingDirectoryUnderALibraryRoot(
 
 	if valeurObtenue.FixID != "" {
 		t.Fatalf("valeurObtenue %q, valeurAttendue no fix", valeurObtenue.FixID)
+	}
+}
+
+func TestDoctor_hasNoArrCheck(t *testing.T) {
+	settings := config.Config{TorrentClients: []config.TorrentClient{{Type: "qbittorrent", BaseURL: "http://example.com"}}}
+
+	for _, check := range Build(settings, Deps{}) {
+		if strings.HasPrefix(check.ID, "arr:") {
+			t.Fatalf("valeurObtenue %q, valeurAttendue aucun contrôle arr", check.ID)
+		}
 	}
 }

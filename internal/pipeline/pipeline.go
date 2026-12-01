@@ -216,7 +216,7 @@ func (deps Deps) lockTTL() time.Duration {
 }
 
 // Result résume une exécution : Reasons compte les éléments ignorés ou en échec par nom de raison (jamais de chemin
-// complet ni de secret), plus, pour Verify, les propositions créées sans annonce (no_announce) ; UnidentifiedSamples donne les premiers noms de fichiers sans identifiant externe.
+// complet ni de secret), plus, pour Verify, les propositions créées sans annonce (no_announce).
 type Result struct {
 	Stage     Stage          `json:"stage"`
 	Processed int            `json:"processed"`
@@ -225,8 +225,6 @@ type Result struct {
 	Reasons   map[string]int `json:"reasons,omitempty"`
 	// ReasonLabels donne le libellé traduit de chaque motif de Reasons ; la couche applicative le remplit, le paquet jamais.
 	ReasonLabels        map[string]string `json:"reason_labels,omitempty"`
-	UnidentifiedFiles   int               `json:"unidentified_files"`
-	UnidentifiedSamples []string          `json:"unidentified_samples,omitempty"`
 	CandidatesCreated   int               `json:"candidates_created"`
 	CandidatesUpdated   int               `json:"candidates_updated"`
 	CandidatesUnchanged int               `json:"candidates_unchanged"`

@@ -6,7 +6,6 @@ const (
 
 	KeyCLIStageResult            Key = "cli.stage.result"
 	KeyCLIStageReason            Key = "cli.stage.reason"
-	KeyCLIStageSamples           Key = "cli.stage.unidentified_samples"
 	KeyCLIStageProcessedOne      Key = "cli.stage.processed.one"
 	KeyCLIStageProcessedMany     Key = "cli.stage.processed.many"
 	KeyCLIStageSkippedOne        Key = "cli.stage.skipped.one"
@@ -18,7 +17,6 @@ const (
 	KeyCLIErrorInternal          Key = "cli.error.internal"
 	KeyCLIAPIKeyHint             Key = "cli.api_key.hint"
 	KeyCLIAPIKeySecretHint       Key = "cli.api_key.secret_hint"
-	KeyCLICounterUnidentified    Key = "cli.counter.unidentified_files"
 	KeyCLICounterCreated         Key = "cli.counter.candidates_created"
 	KeyCLICounterUpdated         Key = "cli.counter.candidates_updated"
 	KeyCLICounterUnchanged       Key = "cli.counter.candidates_unchanged"
@@ -118,10 +116,10 @@ const (
 
 var cliKeys = []Key{
 	KeyConfigCheckLanguage,
-	KeyCLIStageResult, KeyCLIStageReason, KeyCLIStageSamples, KeyCLIStageProcessedOne, KeyCLIStageProcessedMany,
+	KeyCLIStageResult, KeyCLIStageReason, KeyCLIStageProcessedOne, KeyCLIStageProcessedMany,
 	KeyCLIStageSkippedOne, KeyCLIStageSkippedMany, KeyCLIStageFailedCount, KeyCLIStageFailedWarningOne, KeyCLIStageFailedWarningMany,
 	KeyCLIConfirmationRequired, KeyCLIErrorInternal, KeyCLIAPIKeyHint, KeyCLIAPIKeySecretHint,
-	KeyCLICounterUnidentified, KeyCLICounterCreated, KeyCLICounterUpdated, KeyCLICounterUnchanged, KeyCLICounterStale,
+	KeyCLICounterCreated, KeyCLICounterUpdated, KeyCLICounterUnchanged, KeyCLICounterStale,
 	KeyCLICounterVerified, KeyCLICounterPartialAnnex, KeyCLICounterPartialPack, KeyCLICounterConflicts, KeyCLICounterResumed,
 	KeyCLICounterProposals, KeyCLICounterLinked, KeyCLICounterSeeded, KeyCLICounterSeededPaused,
 	KeyCLILabelCandidates, KeyCLILabelProposals, KeyCLILabelAppliedSteps, KeyCLILabelLinks, KeyCLINone, KeyCLICountsLine,
