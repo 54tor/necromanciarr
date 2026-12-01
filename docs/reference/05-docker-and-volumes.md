@@ -86,7 +86,7 @@ services:
       - /srv/storage:/media
 ```
 
-Configuration correspondante, écrite en base depuis le conteneur ; `radarr`, `sonarr` et `torrentClients` viennent du `config.js` :
+Configuration correspondante, écrite en base depuis le conteneur ; `torrentClients` vient du `config.js` :
 
 ```
 docker compose exec necromanciarr necromanciarr config set libraryApi '"https://library.example.com"'

@@ -86,7 +86,7 @@ services:
       - /srv/storage:/media
 ```
 
-Matching configuration, written to the database from the container; `radarr`, `sonarr` and `torrentClients` come from `config.js`:
+Matching configuration, written to the database from the container; `torrentClients` comes from `config.js`:
 
 ```
 docker compose exec necromanciarr necromanciarr config set libraryApi '"https://library.example.com"'

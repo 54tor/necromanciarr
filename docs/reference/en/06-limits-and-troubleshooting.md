@@ -36,7 +36,7 @@
 
 ### Paths and case
 
-- Windows: `pathMappings` rules with a drive letter or `\\` ignore case and accept `\` or `/`. The matching of Radarr and Sonarr paths with the inventory, however, is **case-sensitive** (`D:\Media` is not `d:\media`): a mismatch gives `arr_paths_matched_nothing`.
+- Windows: `pathMappings` rules with a drive letter or `\\` ignore case and accept `\` or `/`.
 - The overlap checks between link directories, torrent roots and library are lexical, case-sensitive, then redone on resolved paths by Link and `dedupe`. A case-insensitive volume is not handled.
 - A Windows client path that contains a forbidden character (`: ? * " < > |` after the drive) is refused (`client_path_invalid`).
 
@@ -49,7 +49,9 @@
 ### Scope
 
 - Only qBittorrent (and qui through its proxy) is supported; only the first client of `torrentClients` receives torrents. The `necromanciarr` tag is fixed; the category is `linkCategory`.
-- Match searches every non-empty inventoried file by its size, with no TMDB or TVDB identifier. An `sftp://` library needs a `pathMappings` rule whose `from` is its location, so that Radarr and Sonarr paths reach it.
+- Match searches the provider for every non-empty inventoried file by its exact size, with no title or identifier: a size shared with another media (to the byte) also brings back its release. Match's local exact-size filter and Verify's piece proof discard that collision, at the cost of one more candidate to verify.
+- At the indexers, an indexer whose capabilities do not advertise `t=search` is not queried, and a group with no title readable in the file or folder name is skipped: rename the file (`Film (2019).mkv`) so that it is searched. No identifier query (`tmdbid`, `tvdbid`, `imdbid`) is sent.
+- An earlier database keeps the TMDB, TVDB and IMDb identifiers already written; nothing reads them any more, and the next scan no longer fills them.
 - An accepted proposal cannot be cancelled; a rejected proposal is not reopened in the same generation. A `failed` candidate has no manual retry: it goes back to `matched` only if its associations change.
 - Web jobs are not persisted; the web's `dedupe apply` and `repair apply` apply one at a time.
 - The titles, details and hints of `doctor` follow `language`; its codes never change. Failure reasons carry a translated label (only the `err.Error()` parameters stay in English, see 04); `doctor` shows absolute paths to the authenticated operator.
@@ -112,8 +114,6 @@ Each result carries a stable `code` in snake_case, identical in French and Engli
 | `library-api` | `provider_timeout`, `provider_request_failed` | `fail` | network or provider; check `libraryApi` |
 | `library-api` | `size_filter_ignored` | `warn` | provider without a `size` filter: works, many more candidates |
 | `library-api` | `size_filter_unverifiable` | `ok` | no usable result to verify the filter |
-| `arr:radarr:0` | `api_key_rejected` | `fail` | the instance's `?apikey=` |
-| `arr:radarr:0` | `timed_out`, `unreachable` | `fail` | URL, instance started |
 | `torznab:12` | `torznab_ok` | `ok` | capabilities read, key accepted (only `t=caps` is requested: no search nor download is counted) |
 | `torznab:12` | `torznab_access_denied` | `fail` | the `?apikey=` of the `torznab` entry (HTTP 401 or 403, or Torznab error 100 to 199) |
 | `torznab:12` | `torznab_unreachable` | `fail` | URL, indexer or Prowlarr started; quota reached (HTTP 429 or 503, Torznab errors 429, 500, 501, 503, 900, 910) |
@@ -200,8 +200,6 @@ Each result carries a stable `code` in snake_case, identical in French and Engli
 
 | Reason | Stage | Cause and action |
 |---|---|---|
-| `no_external_id` | Scan | file absent from Radarr/Sonarr or path badly translated: check `radarr`, `sonarr`, `pathMappings` |
-| `arr_paths_matched_nothing` | Scan | no path of the instance matches: wrong rule, Windows case |
 | `empty_root_not_pruned` | Scan | all the files of a root are missing: detached mount? |
 | `search_failed` | Match | search failed: rerun `match` |
 | `changed_file_stale`, `stale_candidate` | Match, Verify | file modified: rerun `scan`, `match`, `verify` |

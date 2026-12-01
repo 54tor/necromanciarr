@@ -36,7 +36,7 @@ Le `.env` est lu dans le dossier de configuration, à défaut dans le dossier co
 
 `serve` refuse de démarrer si une base existe alors que `NECROMANCIARR_SECRET_KEY` manque (une clé neuve rendrait les secrets scellés illisibles : restaurer la clé d'origine), et si le dossier n'est pas inscriptible (le rendre modifiable ou définir les deux variables, `api-key` et `api-key --secret` en tirent les valeurs).
 
-L'interface ouvre ensuite l'assistant (onglet Assistant) tant que Radarr, Sonarr et les clients torrent sont tous vides : il teste Radarr, Sonarr et qBittorrent avant d'enregistrer, puis recharge `serve` à l'enregistrement, sans redémarrage. Il passe par `POST /api/setup/test` ; le diagnostic propose de créer un dossier de liens absent par `POST /api/setup/fix/create_link_dir`.
+L'interface ouvre ensuite l'assistant (onglet Assistant) tant que les clients torrent sont vides : il teste qBittorrent et les indexeurs avant d'enregistrer, puis recharge `serve` à l'enregistrement, sans redémarrage. Il passe par `POST /api/setup/test` ; le diagnostic propose de créer un dossier de liens absent par `POST /api/setup/fix/create_link_dir`.
 
 ### Compte
 
@@ -46,20 +46,20 @@ Accès perdu : `necromanciarr account reset --yes` efface le compte et ses facte
 
 ## Cross-seed et surcharges
 
-Les instances Radarr et Sonarr, les clients torrent et les dossiers de liens du `config.js` servent de valeurs
+Les clients torrent et les dossiers de liens du `config.js` servent de valeurs
 par défaut, relues à chaque démarrage. La base ne garde que les éléments que l'opérateur remplace, masque ou
 ajoute : changer l'URL d'une instance ne détache pas les autres de cross-seed. Un élément s'identifie par son URL
-sans identifiants (`http://radarr:7878`), son chemin, sa clé de tracker ou son nom de fournisseur.
+sans identifiants (`http://qbittorrent:8080`), son chemin, sa clé de tracker ou son nom de fournisseur.
 
 ```sh
-necromanciarr config get radarr
-necromanciarr config item set radarr http://radarr:7878 --element-stdin < radarr.json
-necromanciarr config item delete radarr http://radarr:7878   # masque l'élément de cross-seed
-necromanciarr config item unset radarr http://radarr:7878    # retire la surcharge
+necromanciarr config get torrentClients
+necromanciarr config item set torrentClients http://qbittorrent:8080 --element-stdin < client.json
+necromanciarr config item delete torrentClients http://qbittorrent:8080   # masque l'élément de cross-seed
+necromanciarr config item unset torrentClients http://qbittorrent:8080    # retire la surcharge
 necromanciarr config set linkType '"symlink"'
 ```
 
-`radarr.json` : `{"url": "http://radarr:7878", "apiKey": "dummy-api-key"}`.
+`client.json` : `{"type": "qbittorrent", "url": "http://qbittorrent:8080", "user": "admin", "password": "dummy-password"}`. Les clés `radarr` et `sonarr` d'un `config.js` ou d'une base antérieure sont ignorées : ces services ne sont plus appelés.
 
 ## Secrets
 
@@ -90,7 +90,6 @@ interpolée : `${VAR}` y est refusé.
 
 | Liste | Élément |
 | --- | --- |
-| `radarr`, `sonarr` | `{url, apiKey, user, password}` |
 | `torrentClients` | `{type, readOnly, url, user, password}` ; seul `qbittorrent` existe |
 | `linkDirs` | `{path}` |
 | `trackers` | `{key, announce, aliases}` |

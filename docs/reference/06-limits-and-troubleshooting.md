@@ -36,7 +36,7 @@
 
 ### Chemins et casse
 
-- Windows : les règles `pathMappings` à lettre de lecteur ou `\\` ignorent la casse et acceptent `\` ou `/`. Le rapprochement des chemins de Radarr et Sonarr avec l'inventaire, lui, est **sensible à la casse** (`D:\Media` n'est pas `d:\media`) : un écart donne `arr_paths_matched_nothing`.
+- Windows : les règles `pathMappings` à lettre de lecteur ou `\\` ignorent la casse et acceptent `\` ou `/`.
 - Les contrôles de chevauchement entre dossiers de liens, racines torrent et bibliothèque sont lexicaux, sensibles à la casse, puis refaits sur chemins résolus par Link et `dedupe`. Un volume insensible à la casse n'est pas géré.
 - Un chemin de client Windows qui contient un caractère interdit (`: ? * " < > |` après le lecteur) est refusé (`client_path_invalid`).
 
@@ -49,7 +49,9 @@
 ### Périmètre
 
 - Seul qBittorrent (et qui par son proxy) est pris en charge ; seul le premier client de `torrentClients` reçoit des torrents. Le tag `necromanciarr` est fixe ; la catégorie est `linkCategory`.
-- Match cherche chaque fichier inventorié non vide par sa taille, sans identifiant TMDB ou TVDB. Une bibliothèque `sftp://` a besoin d'une règle `pathMappings` dont `from` est son adresse, pour que les chemins de Radarr et Sonarr la rejoignent.
+- Match cherche chez le fournisseur chaque fichier inventorié non vide par sa taille exacte, sans titre ni identifiant : une taille partagée avec un autre média (même octet près) ramène aussi sa release. Le filtre local de taille exacte de Match et la preuve par pièces de Verify écartent cette collision, au prix d'un candidat de plus à vérifier.
+- Chez les indexeurs, un indexeur dont les capacités n'annoncent pas `t=search` n'est pas interrogé, et un groupe sans titre lisible dans le nom du fichier ou du dossier est sauté : renommer le fichier (`Film (2019).mkv`) pour qu'il soit cherché. Aucune requête par identifiant (`tmdbid`, `tvdbid`, `imdbid`) ne part.
+- Une base antérieure garde les identifiants TMDB, TVDB et IMDb déjà écrits ; plus rien ne les lit, et le prochain scan ne les renseigne plus.
 - Une proposition acceptée ne s'annule pas ; une proposition rejetée ne se rouvre pas dans la même génération. Un candidat `failed` n'a pas de relance manuelle : il revient à `matched` seulement si ses associations changent.
 - Les jobs web ne sont pas persistés ; `dedupe apply` et `repair apply` du web s'appliquent un par un.
 - Les titres, détails et conseils de `doctor` suivent `language` ; ses codes ne changent jamais. Les motifs d'échec portent un libellé traduit (seuls les paramètres `err.Error()` restent en anglais, voir 04) ; `doctor` affiche des chemins absolus à l'opérateur authentifié.
@@ -112,8 +114,6 @@ Chaque résultat porte un `code` stable en snake_case, identique en français et
 | `library-api` | `provider_timeout`, `provider_request_failed` | `fail` | réseau ou fournisseur ; vérifier `libraryApi` |
 | `library-api` | `size_filter_ignored` | `warn` | fournisseur sans filtre `size` : fonctionne, beaucoup plus de candidats |
 | `library-api` | `size_filter_unverifiable` | `ok` | aucun résultat exploitable pour vérifier le filtre |
-| `arr:radarr:0` | `api_key_rejected` | `fail` | `?apikey=` de l'instance |
-| `arr:radarr:0` | `timed_out`, `unreachable` | `fail` | URL, instance démarrée |
 | `torznab:12` | `torznab_ok` | `ok` | capacités lues, clé acceptée (seul `t=caps` est demandé : aucune recherche ni téléchargement n'est compté) |
 | `torznab:12` | `torznab_access_denied` | `fail` | `?apikey=` de l'entrée `torznab` (HTTP 401 ou 403, ou erreur Torznab 100 à 199) |
 | `torznab:12` | `torznab_unreachable` | `fail` | URL, indexeur ou Prowlarr démarré ; quota atteint (HTTP 429 ou 503, erreurs Torznab 429, 500, 501, 503, 900, 910) |
@@ -200,8 +200,6 @@ Chaque résultat porte un `code` stable en snake_case, identique en français et
 
 | Raison | Étape | Cause et action |
 |---|---|---|
-| `no_external_id` | Scan | fichier absent de Radarr/Sonarr ou chemin mal traduit : vérifier `radarr`, `sonarr`, `pathMappings` |
-| `arr_paths_matched_nothing` | Scan | aucun chemin de l'instance ne correspond : règle fausse, casse Windows |
 | `empty_root_not_pruned` | Scan | tous les fichiers d'une racine manquent : montage décroché ? |
 | `search_failed` | Match | recherche en échec : relancer `match` |
 | `changed_file_stale`, `stale_candidate` | Match, Verify | fichier modifié : relancer `scan`, `match`, `verify` |

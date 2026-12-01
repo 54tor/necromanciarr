@@ -118,7 +118,7 @@ Deux autres cas :
 
 ## Valeurs en base
 
-Les réglages sont dans la table `settings` (une valeur JSON par clé, remplacée en entier) ; les listes `radarr`, `sonarr`, `torrentClients`, `linkDirs`, `torznab`, `trackers` et `fsProviders` dans `list_overrides`, élément par élément ([Listes et surcharge par élément](#listes-et-surcharge-par-élément)). Une clé inconnue, une valeur illisible ou un élément invalide bloque le chargement : le message nomme la clé ou l'élément, jamais la valeur, et `doctor` rend le contrôle `config` en échec. L'ancienne section `rclone` est une clé inconnue : elle se déclare dans `fsProviders`.
+Les réglages sont dans la table `settings` (une valeur JSON par clé, remplacée en entier) ; les listes `torrentClients`, `linkDirs`, `torznab`, `trackers` et `fsProviders` dans `list_overrides`, élément par élément ([Listes et surcharge par élément](#listes-et-surcharge-par-élément)). Une clé inconnue, une valeur illisible ou un élément invalide bloque le chargement : le message nomme la clé ou l'élément, jamais la valeur, et `doctor` rend le contrôle `config` en échec. L'ancienne section `rclone` est une clé inconnue : elle se déclare dans `fsProviders`.
 
 | Clé | Type | Défaut | Validation |
 |---|---|---|---|
@@ -128,9 +128,8 @@ Les réglages sont dans la table `settings` (une valeur JSON par clé, remplacé
 | `libraryApi` | URL | vide | `http(s)`, sans fragment ; scellée en base. Vide : Match et Verify refusent (`not_configured`) |
 | `libraryToken` | texte | vide | jeton Bearer envoyé au fournisseur de bibliothèque ; scellé en base. `LIBRARY_PROVIDER_TOKEN`, quand elle est définie et non vide, l'emporte |
 | `libraryRoots` | liste de chemins | vide | vus par ce processus ; chemins absolus, sans segment `..` (refus au chargement). Une adresse `sftp://<provider>/<absolute path>` vise un fournisseur `fsProviders` de type `sftp` déclaré (exemple : `sftp://seedbox/srv/media`) ; un fournisseur `rclone` est refusé. Le serveur n'est joint qu'au premier usage : injoignable, il n'empêche ni le démarrage, ni les opérations locales, ni `doctor` ; Scan laisse alors ses racines telles quelles (`remote_unavailable`) et l'étape suivante retente une fois |
-| `pathMappings` | liste `{from, to}` | vide | `from` : vue de ce processus (chemin local, ou adresse `sftp://<provider>/<absolute path>` d'un fournisseur déclaré) ; `to` : vue de Radarr, Sonarr et du client torrent, jamais une adresse `sftp://` |
-| `radarr`, `sonarr` | liste d'objets `{url, apiKey, user, password, proxyKey}` | vide | `url` en `http(s)://host:port[/path]`, en clair, sans secret ni paramètre de requête ; `apiKey` obligatoire, `user` et `password` facultatifs (proxy en authentification basique), `proxyKey` pour une clé de proxy dans le chemin (`/proxy/{proxyKey}`). Cross-seed les donne en chaîne `http(s)://[user:password@]host:port[/path]?apikey=KEY`, décomposée de même ; dans cette chaîne seulement, `apikey` est le seul paramètre admis |
-| `torrentClients` | liste d'objets `{type, readOnly, url, user, password, proxyKey}` | vide | `type` vaut `qbittorrent`, `url` en `http(s)://host:port[/path]` en clair, sans paramètre de requête ; `proxyKey` comme pour `radarr`. Cross-seed les donne en chaîne `qbittorrent[:readonly]:http(s)://[user:password@]host:port[/path]`. Seul le premier client reçoit les torrents (avertissement s'il y en a plusieurs) |
+| `pathMappings` | liste `{from, to}` | vide | `from` : vue de ce processus (chemin local, ou adresse `sftp://<provider>/<absolute path>` d'un fournisseur déclaré) ; `to` : vue du client torrent, jamais une adresse `sftp://` |
+| `torrentClients` | liste d'objets `{type, readOnly, url, user, password, proxyKey}` | vide | `type` vaut `qbittorrent`, `url` en `http(s)://host:port[/path]` en clair, sans paramètre de requête ; `user` et `password` facultatifs (proxy en authentification basique), `proxyKey` pour une clé de proxy dans le chemin (`/proxy/{proxyKey}`). Cross-seed les donne en chaîne `qbittorrent[:readonly]:http(s)://[user:password@]host:port[/path]`. Seul le premier client reçoit les torrents (avertissement s'il y en a plusieurs) |
 | `linkDirs` | liste d'objets `{path}` | vide | chemins absolus sans `..` ; ne chevauche jamais une racine de `libraryRoots` du même volume |
 | `linkType` | `hardlink`, `symlink`, `reflink` | `hardlink` | une seule sorte, sans repli ; un échec dit la cause et le réglage à changer |
 | `skipRecheck` | booléen | `true` | voir [03-seed-safety.md](03-seed-safety.md) |
@@ -151,7 +150,7 @@ Les réglages sont dans la table `settings` (une valeur JSON par clé, remplacé
 
 ### Chemins et mappings
 
-Les chemins de la bibliothèque, des dossiers de liens et des racines torrent sont ceux que voit **ce processus**. `pathMappings` traduit vers les autres vues : le client torrent reçoit le dossier du torrent traduit de `from` vers `to` ; les chemins rendus par Radarr et Sonarr sont traduits de `to` vers `from`. Le préfixe le plus long l'emporte, la correspondance se fait sur une frontière de segment (`/data/tv` ne couvre pas `/data/tvshows`), à égalité la première règle gagne. Un côté qui commence par une lettre de lecteur ou `\\` est un chemin Windows : séparateurs `\` ou `/` acceptés, casse ignorée. Sans règle applicable, le service est supposé voir le même chemin, sauf pour un dossier de liens distant : Seed refuse alors (`client_path_unmapped`, voir [05-docker-and-volumes.md](05-docker-and-volumes.md)).
+Les chemins de la bibliothèque, des dossiers de liens et des racines torrent sont ceux que voit **ce processus**. `pathMappings` traduit vers les autres vues : le client torrent reçoit le dossier du torrent traduit de `from` vers `to`. Le préfixe le plus long l'emporte, la correspondance se fait sur une frontière de segment (`/data/tv` ne couvre pas `/data/tvshows`), à égalité la première règle gagne. Un côté qui commence par une lettre de lecteur ou `\\` est un chemin Windows : séparateurs `\` ou `/` acceptés, casse ignorée. Sans règle applicable, le service est supposé voir le même chemin, sauf pour un dossier de liens distant : Seed refuse alors (`client_path_unmapped`, voir [05-docker-and-volumes.md](05-docker-and-volumes.md)).
 
 ### Dossiers de liens
 
@@ -170,16 +169,16 @@ Les chemins de la bibliothèque, des dossiers de liens et des racines torrent so
 
 ## Listes et surcharge par élément
 
-Cross-seed fournit `radarr`, `sonarr`, `torrentClients` et `linkDirs` ; la base ne garde que ce que l'opérateur remplace, masque ou ajoute, jamais une copie des valeurs de cross-seed. Chaque élément a un identifiant (`itemId`) :
+Cross-seed fournit `torrentClients` et `linkDirs` ; la base ne garde que ce que l'opérateur remplace, masque ou ajoute, jamais une copie des valeurs de cross-seed. Chaque élément a un identifiant (`itemId`) :
 
 | Liste | Identifiant |
 |---|---|
-| `radarr`, `sonarr`, `torznab`, `torrentClients` | `scheme://host[:port]` de `url`, en minuscules, sans le port par défaut (80 en http, 443 en https), sans chemin ni identifiants |
+| `torznab`, `torrentClients` | `scheme://host[:port]` de `url`, en minuscules, sans le port par défaut (80 en http, 443 en https), sans chemin ni identifiants |
 | `linkDirs` | `path` |
 | `trackers` | `key` |
 | `fsProviders` | `name` |
 
-- Deux éléments de cross-seed de même identifiant reçoivent `#2`, `#3`… dans leur ordre (`http://radarr:7878#2`).
+- Deux éléments de cross-seed de même identifiant reçoivent `#2`, `#3`… dans leur ordre (`http://qbittorrent:8080#2`).
 - Pour un nouvel élément de ces quatre listes, un identifiant d'une autre forme (chemin, identifiants, requête) est refusé ; l'interface le déduit de `url` tant qu'il n'est pas modifié. Une ligne déjà enregistrée garde le sien.
 - Liste effective : les éléments de cross-seed dans leur ordre, chacun remplacé par sa surcharge s'il en a une ou retiré s'il porte un marqueur de suppression, puis les ajouts dans leur ordre d'insertion.
 - Une surcharge remplace l'élément entier. Elle suit l'identifiant, pas le rang : elle garde l'identifiant de l'élément visé même quand elle change son `url`, et reste attachée à cet élément si cross-seed réordonne sa liste.
@@ -193,14 +192,13 @@ Les champs secrets sont scellés en base (AES-256-GCM, clé `NECROMANCIARR_SECRE
 
 | Liste ou réglage | Champs scellés |
 |---|---|
-| `radarr`, `sonarr` | `apiKey`, `password`, `proxyKey` |
 | `torrentClients` | `password`, `proxyKey` |
 | `trackers` | `announce` |
 | `torznab` | `apiKey` |
 | `fsProviders` | `rc`, `password`, `identityPassphrase` |
 | réglages | `prowlarr`, `crossSeedApiKey`, `libraryApi`, `libraryToken` ; `crossSeedUrl` reste en clair |
 
-- L'`url` de `radarr`, `sonarr`, `torrentClients` et `torznab` reste en clair, sans secret. Elle est refusée à l'écriture comme au chargement (`<list>.url must not carry a secret nor a query`, sans que le message reprenne l'URL) si elle est illisible, porte des identifiants (`user:password@`) ou une requête quelconque, ou si un segment `proxy` (casse ignorée) n'est pas suivi de `{proxyKey}`, ou si un segment décodé contient `/` (`%2F`). `{proxyKey}` n'est admis qu'une fois, juste après ce segment. Une `proxyKey` sans segment `{proxyKey}` est refusée (`proxyKey is set but url has no {proxyKey} segment`) ; `""` est toléré. Au chargement, `{proxyKey}` reçoit la clé échappée pour un chemin (`@` compris), et l'`apiKey` d'un indexeur rejoint l'URL en `?apikey=`.
+- L'`url` de `torrentClients` et `torznab` reste en clair, sans secret. Elle est refusée à l'écriture comme au chargement (`<list>.url must not carry a secret nor a query`, sans que le message reprenne l'URL) si elle est illisible, porte des identifiants (`user:password@`) ou une requête quelconque, ou si un segment `proxy` (casse ignorée) n'est pas suivi de `{proxyKey}`, ou si un segment décodé contient `/` (`%2F`). `{proxyKey}` n'est admis qu'une fois, juste après ce segment. Une `proxyKey` sans segment `{proxyKey}` est refusée (`proxyKey is set but url has no {proxyKey} segment`) ; `""` est toléré. Au chargement, `{proxyKey}` reçoit la clé échappée pour un chemin (`@` compris), et l'`apiKey` d'un indexeur rejoint l'URL en `?apikey=`.
 - Une ligne d'un format antérieur, avec une valeur scellée dans un champ en clair, bloque le chargement (`sealed value in a clear field: item from an earlier format; remove the old rows first (config item unset), then add them again`). `config item unset` la retire même si d'autres lignes du même format restent : retirer une ligne d'une base qui ne se charge déjà plus est toujours admis. Réécrire une telle ligne reste refusé tant qu'il en reste une autre : retirer d'abord toutes les anciennes lignes, puis les ajouter de nouveau.
 - Sans `NECROMANCIARR_SECRET_KEY`, écrire un secret est refusé (`secret_key_missing`, HTTP 409) et rien n'est écrit. Générer la clé avec `necromanciarr api-key --secret`.
 - Au chargement, un secret scellé qui ne s'ouvre pas (clé absente ou changée) bloque le démarrage : `sealed config secrets cannot be read: NECROMANCIARR_SECRET_KEY is missing or changed`. Changer de clé impose de ressaisir chaque secret.
@@ -212,11 +210,13 @@ Avec `CROSS_SEED_CONFIG` ou `--cross-seed-config`, le fichier est évalué dans 
 
 | Clé importée | Rôle | Règle de fusion |
 |---|---|---|
-| `radarr`, `sonarr`, `torrentClients`, `linkDirs` | listes | élément par élément ([Listes et surcharge par élément](#listes-et-surcharge-par-élément)) |
+| `torrentClients`, `linkDirs` | listes | élément par élément ([Listes et surcharge par élément](#listes-et-surcharge-par-élément)) |
 | `linkType`, `linkCategory` | chaînes | la base si non vide, sinon la valeur importée |
 | `skipRecheck` | booléen | la base si présent, sinon la valeur importée |
 | `host`, `port` | démon cross-seed (`crossSeedUrl`) | `crossSeedUrl` en base l'emporte ; sinon `http://host:port` (`host` vide, `0.0.0.0` ou `::` devient `localhost`, port 2468 par défaut) |
 | `apiKey` | démon cross-seed (`crossSeedApiKey`) | `crossSeedApiKey` en base l'emporte ; l'adresse et la clé se remplacent chacune séparément |
+
+Les clés `radarr` et `sonarr` d'un `config.js` de cross-seed, comme les lignes `radarr` et `sonarr` d'une base écrite par une version antérieure, sont ignorées sans erreur : Necromanciarr n'appelle plus ces services.
 
 Les autres clés (règles de recherche par indexeurs) sont ignorées ; `config check` liste leurs noms (`ignoredKeys`) sans jamais leur valeur ; l'origine de chaque valeur est dans `origins`. En Docker, le `localhost` du `config.js` désigne le conteneur de cross-seed : enregistrer `crossSeedUrl` (et `crossSeedApiKey` si la clé diffère) en base. Un ancien réglage `crossSeed` stocké bloque le chargement : le retirer par `config unset crossSeed`, puis poser les deux nouveaux.
 
@@ -465,7 +465,7 @@ Une passkey qui contient `&`, `#`, `%` ou `;` doit être encodée en pourcentage
 
 ## Fournisseur de bibliothèque
 
-Contrat HTTP défini dans [`docs/contract/openapi.yaml`](../contract/openapi.yaml), sous la base `libraryApi` : `GET /v1/releases` (filtres `tmdb`, `imdb`, `tvdb`, `q`, `size` répétable 50 fois, `tracker`, `limit` ≤ 100, pagination par curseur), `GET /v1/releases/{infohash}`, `…/torrent`, `…/nfos`. Authentification `Authorization: Bearer <token>`, erreurs `application/problem+json`, `429` avec `Retry-After`. Un fournisseur qui ignore `size` fonctionne : un filtre local de défense écarte les releases sans fichier de la bonne taille, mais il télécharge beaucoup plus de candidats (`doctor` le signale).
+Contrat HTTP défini dans [`docs/contract/openapi.yaml`](../contract/openapi.yaml), sous la base `libraryApi` : `GET /v1/releases` (filtres `tmdb`, `imdb`, `tvdb`, `q`, `size` répétable 50 fois, `tracker`, `limit` ≤ 100, pagination par curseur ; Necromanciarr n'envoie que `size`, jamais `tmdb`, `imdb`, `tvdb` ni `q`), `GET /v1/releases/{infohash}`, `…/torrent`, `…/nfos`. Authentification `Authorization: Bearer <token>`, erreurs `application/problem+json`, `429` avec `Retry-After`. Un fournisseur qui ignore `size` fonctionne : un filtre local de défense écarte les releases sans fichier de la bonne taille, mais il télécharge beaucoup plus de candidats (`doctor` le signale).
 
 ## Diagnostic (`doctor`)
 
@@ -478,7 +478,6 @@ Contrat HTTP défini dans [`docs/contract/openapi.yaml`](../contract/openapi.yam
 | `auth` | écoute loopback, ou jeton présent | hors loopback sans `NECROMANCIARR_AUTH_TOKEN` |
 | `library-roots` | racine lisible, un média trouvé dans les 2000 premières entrées | racine absente, non dossier ou illisible ; `warn` si aucune racine ou aucun média trouvé |
 | `library-api` | authentification, recherche, filtre `size` | accès refusé, chemin inconnu, indisponible ; `warn` si `size` ignoré |
-| `arr:radarr:<rang>`, `arr:sonarr:<rang>` | instance joignable, clé acceptée | injoignable, clé refusée |
 | `torznab:<name>` | capacités (`t=caps`, aucune recherche ni téléchargement compté), clé acceptée, un mode de recherche film ou série | clé refusée, injoignable, réponse hostile ; `warn` si ni `movie-search` ni `tv-search` |
 | `prowlarr` | API native : liste des indexeurs | clé refusée ; `warn` pour une entrée `torznab` absente ou désactivée dans Prowlarr |
 | `qbittorrent` | connexion, liste, mode lecture seule, clients écartés | connexion ou identifiants refusés ; `warn` pour un client non pris en charge |
