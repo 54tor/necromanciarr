@@ -17,7 +17,7 @@ type Info struct {
 
 var (
 	seasonFolderPattern = regexp.MustCompile(`(?i)^(season|saison|s)[ ._-]*\d+$`)
-	videoExtensions     = map[string]bool{".mkv": true, ".mp4": true, ".avi": true, ".m4v": true, ".ts": true, ".wmv": true, ".mov": true}
+	videoExtensions     = map[string]bool{".mkv": true, ".mp4": true, ".avi": true, ".m4v": true, ".ts": true, ".wmv": true, ".mov": true, ".m2ts": true, ".webm": true, ".mpg": true, ".mpeg": true, ".flv": true, ".iso": true}
 	genericStems        = map[string]bool{"video": true, "movie": true, "film": true}
 )
 
@@ -28,7 +28,7 @@ func Parse(filePath string) Info {
 	}
 	fileInfo := parseName(stem)
 	folderInfo := parseName(titleFolderName(path.Dir(filePath)))
-	if folderInfo.Title == "" || fileNameCarriesTitle(fileInfo, folderInfo) {
+	if folderInfo.Title == "" || fileNameCarriesTitle(fileInfo) {
 		return fileInfo
 	}
 	fileInfo.Title = folderInfo.Title
@@ -38,10 +38,8 @@ func Parse(filePath string) Info {
 	return fileInfo
 }
 
-func fileNameCarriesTitle(fileInfo, folderInfo Info) bool {
-	hasUsableTitle := fileInfo.Title != "" && !genericStems[strings.ToLower(fileInfo.Title)]
-	hasIdentity := fileInfo.Year != 0 || fileInfo.Season != 0 || fileInfo.Episode != 0
-	return hasUsableTitle && (hasIdentity || folderInfo.Year == 0)
+func fileNameCarriesTitle(fileInfo Info) bool {
+	return fileInfo.Title != "" && !genericStems[strings.ToLower(fileInfo.Title)]
 }
 
 func stemWithoutVideoExtension(fileName string) string {
@@ -55,7 +53,10 @@ func stemWithoutVideoExtension(fileName string) string {
 func titleFolderName(directory string) string {
 	folderName := path.Base(directory)
 	if seasonFolderPattern.MatchString(folderName) {
-		return path.Base(path.Dir(directory))
+		folderName = path.Base(path.Dir(directory))
+	}
+	if folderName == "/" || folderName == "." {
+		return ""
 	}
 	return folderName
 }
