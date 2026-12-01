@@ -3,6 +3,8 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -12,6 +14,7 @@ import (
 	"necromanciarr/internal/app"
 	"necromanciarr/internal/i18n"
 	"necromanciarr/internal/pipeline"
+	"necromanciarr/internal/progress"
 )
 
 func decodeJob(t *testing.T, body string) Job {
@@ -203,5 +206,82 @@ func TestDrainRefusesNewJobs(t *testing.T) {
 	expectError(t, "after drain", readBody(t, afterDrain), afterDrain.Code, http.StatusServiceUnavailable, errorCodeShuttingDown)
 	if fake.called("RunStage") {
 		t.Fatal("gotValue a RunStage call, expectedValue none after Drain")
+	}
+}
+
+func newTestRunner(t *testing.T) *jobRunner {
+	t.Helper()
+	describe := func(error) (int, ErrorBody) { return http.StatusInternalServerError, ErrorBody{} }
+	logLine := func(slog.Level, string, i18n.Key, map[string]string) {}
+	runner := newJobRunner(context.Background(), describe, logLine)
+	t.Cleanup(runner.wait)
+	return runner
+}
+
+func TestJobExposesTheLatestProgressWhileRunning(t *testing.T) {
+	runner := newTestRunner(t)
+	published := make(chan struct{})
+	release := make(chan struct{})
+	t.Cleanup(func() { close(release) })
+	valeurAttendue := progress.Snapshot{Done: 2, Total: 4, Current: "b"}
+	_, err := runner.start("run", func(ctx context.Context) (any, error) {
+		progress.Report(ctx, progress.Snapshot{Done: 1, Total: 4, Current: "a"})
+		progress.Report(ctx, valeurAttendue)
+		close(published)
+		<-release
+		return nil, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-published
+
+	valeurObtenue := runner.list()[0].Progress
+
+	if valeurObtenue == nil || *valeurObtenue != valeurAttendue {
+		t.Fatalf("valeurObtenue %+v, valeurAttendue %+v", valeurObtenue, valeurAttendue)
+	}
+}
+
+func TestJobKeepsItsLastProgressWhenFinished(t *testing.T) {
+	runner := newTestRunner(t)
+	valeurAttendue := progress.Snapshot{Done: 3, Total: 3, Processed: 3}
+	started, err := runner.start("run", func(ctx context.Context) (any, error) {
+		progress.Report(ctx, valeurAttendue)
+		return nil, errors.New("boom")
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	runner.group.Wait()
+
+	job, _ := runner.get(started.ID)
+
+	if job.State != JobFailed || job.Progress == nil || *job.Progress != valeurAttendue {
+		t.Fatalf("valeurObtenue %+v %+v, valeurAttendue failed with %+v", job.State, job.Progress, valeurAttendue)
+	}
+}
+
+func TestJobProgressReadsAreRaceFree(t *testing.T) {
+	runner := newTestRunner(t)
+	const publications = 500
+	started, err := runner.start("run", func(ctx context.Context) (any, error) {
+		for done := range publications {
+			progress.Report(ctx, progress.Snapshot{Done: done, Total: publications})
+		}
+		return nil, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range publications {
+		listed := runner.list()
+		if listed[0].Progress != nil {
+			listed[0].Progress.Done = -1
+		}
+		fetched, _ := runner.get(started.ID)
+		if fetched.Progress != nil && fetched.Progress.Done == -1 {
+			t.Fatal("valeurObtenue a snapshot shared with a reader, valeurAttendue a copy")
+		}
 	}
 }

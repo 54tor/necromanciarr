@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"necromanciarr/internal/i18n"
+	"necromanciarr/internal/progress"
 )
 
 // maxJobHistory borne l'historique en mémoire : les jobs ne sont pas persistés, le résultat durable est en base.
@@ -29,13 +30,24 @@ const (
 // Job suit une action longue lancée par l'API : Result est le DTO de l'action une fois finie, Error son erreur au
 // format stable.
 type Job struct {
-	ID         int64      `json:"id"`
-	Action     string     `json:"action"`
-	State      JobState   `json:"state"`
-	StartedAt  time.Time  `json:"started_at"`
-	FinishedAt *time.Time `json:"finished_at,omitempty"`
-	Result     any        `json:"result,omitempty"`
-	Error      *ErrorBody `json:"error,omitempty"`
+	ID         int64              `json:"id"`
+	Action     string             `json:"action"`
+	State      JobState           `json:"state"`
+	StartedAt  time.Time          `json:"started_at"`
+	FinishedAt *time.Time         `json:"finished_at,omitempty"`
+	Result     any                `json:"result,omitempty"`
+	Error      *ErrorBody         `json:"error,omitempty"`
+	Progress   *progress.Snapshot `json:"progress,omitempty"`
+}
+
+// copy rend le job avec son propre snapshot : le lecteur ne partage aucune mémoire avec le lanceur.
+func (job *Job) copy() Job {
+	duplicate := *job
+	if job.Progress != nil {
+		snapshot := *job.Progress
+		duplicate.Progress = &snapshot
+	}
+	return duplicate
 }
 
 // jobRunner exécute un job à la fois dans le contexte du serveur (jamais celui de la requête, qui finit avec la
@@ -89,7 +101,16 @@ func (runner *jobRunner) start(action string, work func(ctx context.Context) (an
 	}
 	runner.running = true
 	runner.group.Go(func() { runner.finish(job, work) })
-	return *job, nil
+	return job.copy(), nil
+}
+
+// reporterOf publie les snapshots dans job sous le verrou du lanceur, le temps d'une copie.
+func (runner *jobRunner) reporterOf(job *Job) progress.Reporter {
+	return func(snapshot progress.Snapshot) {
+		runner.mutex.Lock()
+		defer runner.mutex.Unlock()
+		job.Progress = &snapshot
+	}
 }
 
 func (runner *jobRunner) finish(job *Job, work func(ctx context.Context) (any, error)) {
@@ -120,7 +141,7 @@ func (runner *jobRunner) runRecovering(job *Job, work func(ctx context.Context) 
 			result, err = nil, errJobPanicked
 		}
 	}()
-	return work(runner.ctx)
+	return work(progress.WithReporter(runner.ctx, runner.reporterOf(job)))
 }
 
 // list renvoie une copie de l'historique, le plus récent d'abord.
@@ -129,7 +150,7 @@ func (runner *jobRunner) list() []Job {
 	defer runner.mutex.Unlock()
 	jobs := make([]Job, 0, len(runner.history))
 	for index := len(runner.history) - 1; index >= 0; index-- {
-		jobs = append(jobs, *runner.history[index])
+		jobs = append(jobs, runner.history[index].copy())
 	}
 	return jobs
 }
@@ -139,7 +160,7 @@ func (runner *jobRunner) get(jobID int64) (Job, bool) {
 	defer runner.mutex.Unlock()
 	for _, job := range runner.history {
 		if job.ID == jobID {
-			return *job, true
+			return job.copy(), true
 		}
 	}
 	return Job{}, false
