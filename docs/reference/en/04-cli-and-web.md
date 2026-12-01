@@ -179,7 +179,7 @@ For an API client: only 401 `session_required` and 401 `bearer_disabled` mean th
 | POST | `/api/proposals/{id}/choose` | `proposals choose` | `{"candidate_id": n}` (the proposal's candidate or a member of its conflict) | 200 |
 | POST | `/api/proposals/{id}/force` | `proposals force` | `{"confirm": true}` | 200 |
 | POST | `/api/groups/{id}/accept` | `proposals accept-group` | | 200 |
-| POST | `/api/stages/{stage}/run` | `run` | `stage` among `scan match verify link seed` | 202, job |
+| POST | `/api/stages/{stage}/run` | `run` | `stage` among `scan match verify link seed`; `?refresh=1` (or `true`) for `match` only: skips the provider search cache and rewrites it, any other stage or an unreadable value gives 400 | 202, job |
 | POST | `/api/dedupe/plan` | `dedupe plan` | | 202, job |
 | POST | `/api/dedupe/{id}/apply` | `dedupe apply` | `{"dry_run": bool, "accept_pending": bool}` | 202, job |
 | POST | `/api/repair/scan` | `repair scan` | `{"directory": "..."}` | 202, job |
@@ -207,7 +207,7 @@ A job whose action panics becomes `failed` with `internal error`; the panic valu
 
 ### Jobs
 
-Long actions (stages, dedupe, repair) answer 202 with a job `{id, action, state, started_at, finished_at, result, error}`, `state` being `running`, `done` or `failed`. Only one job runs at a time: a second gets 409 `stage_running` (`another long action is running`); the stage lock in the database additionally protects against another process. The last 50 jobs are kept in memory and lost on shutdown; the durable result is in the database. A job runs in the server's context: a shutdown cancels it. While a stage runs, the job carries a `progress` object `{done, total, processed, skipped, failed, current}`, absent until the stage has published something; `total` is 0 when unknown and the job keeps its last snapshot once finished or failed. What `done`, `total` and `current` count: `scan`, first one root at a time (`done`: roots done, `total`: number of roots, `current`: root name) with, during its walk, (`done`: media files seen, `total` 0, `current`: file name), then the vanished-file check (per root), the fetch from each Radarr or Sonarr source (`source N`) and finally the external-id join (`done`, `total`: files; `current`: file name); `match`, one group of external ids at a time (`tmdb N` or `tvdb N`); `verify`, one candidate at a time (12-character infohash), with `<infohash> — pieces X/Y` at each progress save (every 64 pieces or 5 s); `link` and `seed`, one proposal at a time (12-character infohash, or `proposal N` when the candidate is not found), `seed` publishing `<infohash> — recheck` while it waits for the qBittorrent recheck (up to one hour). Progress lives in memory: a restart loses it, and the CLI shows no progress.
+Long actions (stages, dedupe, repair) answer 202 with a job `{id, action, state, started_at, finished_at, result, error}`, `state` being `running`, `done` or `failed`. Only one job runs at a time: a second gets 409 `stage_running` (`another long action is running`); the stage lock in the database additionally protects against another process. The last 50 jobs are kept in memory and lost on shutdown; the durable result is in the database. A job runs in the server's context: a shutdown cancels it. While a stage runs, the job carries a `progress` object `{done, total, processed, skipped, failed, current}`, absent until the stage has published something; `total` is 0 when unknown and the job keeps its last snapshot once finished or failed. What `done`, `total` and `current` count: `scan`, first one root at a time (`done`: roots done, `total`: number of roots, `current`: root name) with, during its walk, (`done`: media files seen, `total` 0, `current`: file name), then the vanished-file check (per root), the fetch from each Radarr or Sonarr source (`source N`) and finally the external-id join (`done`, `total`: files; `current`: file name); `match`, one group of external ids at a time (`tmdb N` or `tvdb N`, followed by `(cache)` when the answer comes from the cache); `verify`, one candidate at a time (12-character infohash), with `<infohash> — pieces X/Y` at each progress save (every 64 pieces or 5 s); `link` and `seed`, one proposal at a time (12-character infohash, or `proposal N` when the candidate is not found), `seed` publishing `<infohash> — recheck` while it waits for the qBittorrent recheck (up to one hour). Progress lives in memory: a restart loses it, and the CLI shows no progress.
 
 ### Errors
 
@@ -242,7 +242,7 @@ Vue application embedded in the binary, a single anthracite dark theme, fragment
 | Proposals (default) | `#/propositions` | `proposals list/accept/reject/choose/accept-group/force` |
 | Deduplication | `#/deduplication` | `dedupe plan/apply` |
 | Links | `#/liens` | `links list`, `repair scan/apply` |
-| Stages | `#/etapes` | `scan match verify link seed`, job tracking with progress |
+| Stages | `#/etapes` | `scan match verify link seed`, job tracking with progress; "Refresh searches" button (`match` without the cache, summary line with `cached_searches` when non-zero) |
 | Sources | `#/sources` | `sources list/test` |
 | Volumes | `#/volumes` | `volumes list/probe/commands` |
 | Configuration | `#/configuration` | `config get/set/unset`, `config item set/delete/unset` |
