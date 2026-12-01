@@ -38,6 +38,8 @@ type ConfigView struct {
 	Lists           map[string][]ConfigItem `json:"lists"`
 	Orphans         []config.OrphanOverride `json:"orphans"`
 	RestartRequired bool                    `json:"restartRequired"`
+	ReloadPending   bool                    `json:"reloadPending"`
+	ReloadError     string                  `json:"reloadError,omitempty"`
 }
 
 // ConfigValue est un réglage effectif : Locked quand une variable d'environnement ou une option l'impose, Value nul
@@ -101,6 +103,7 @@ func (svc *service) ConfigView(ctx context.Context) (ConfigView, error) {
 	return ConfigView{
 		Settings: settings, Lists: listViews(loaded.UpstreamElements, overrides),
 		Orphans: loaded.OrphanOverrides, RestartRequired: svc.restartRequired.Load(),
+		ReloadPending: svc.reloadPending.Load(), ReloadError: svc.deps.ReloadError,
 	}, nil
 }
 

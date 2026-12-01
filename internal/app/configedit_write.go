@@ -128,8 +128,17 @@ func (svc *service) commitConfig(ctx context.Context, change func(snapshot *stor
 	if err := write(ctx, editStore); err != nil {
 		return err
 	}
-	svc.restartRequired.Store(true)
+	svc.signalStoredWrite()
 	return nil
+}
+
+func (svc *service) signalStoredWrite() {
+	if svc.deps.RequestReload == nil {
+		svc.restartRequired.Store(true)
+		return
+	}
+	svc.reloadPending.Store(true)
+	svc.deps.RequestReload()
 }
 
 // isRepairingRemoval admet le retrait d'une ligne d'une base qui ne se chargeait déjà plus : il ne l'aggrave pas.

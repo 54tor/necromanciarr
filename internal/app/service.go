@@ -222,6 +222,10 @@ type Deps struct {
 	// ConfigStore et LoadStoredConfig servent à l'édition de la configuration ; nil : édition indisponible.
 	ConfigStore      ConfigStore
 	LoadStoredConfig StoredConfigLoader
+	// RequestReload, s'il est posé, est appelé après chaque écriture de configuration stockée pour relancer le service
+	// (nil : l'écriture lève restartRequired) ; ReloadError est l'erreur de la réouverture précédente, vide sinon.
+	RequestReload func()
+	ReloadError   string
 	// Auth porte le limiteur de connexion (défaut : un limiteur sur Now) et la vérification factice.
 	Auth AuthDeps
 }
@@ -240,6 +244,7 @@ type service struct {
 	// configEdits sérialise les écritures de configuration ; restartRequired dit qu'une écriture attend une relance.
 	configEdits     sync.Mutex
 	restartRequired atomic.Bool
+	reloadPending   atomic.Bool
 	// argonObserver reçoit +1 et -1 autour de chaque calcul argon2 (tests seulement).
 	argonObserver func(delta int32)
 	// webAuthn est construit une fois, au premier usage, depuis la configuration.

@@ -38,6 +38,11 @@ func withSecretKey(environment map[string]string) map[string]string {
 
 func newConfigEditFixture(t *testing.T, environment map[string]string, crossSeedJS string) configEditFixture {
 	t.Helper()
+	return newConfigEditFixtureWithDeps(t, environment, crossSeedJS, func(*Deps) {})
+}
+
+func newConfigEditFixtureWithDeps(t *testing.T, environment map[string]string, crossSeedJS string, adjustDeps func(*Deps)) configEditFixture {
+	t.Helper()
 	configDir := t.TempDir()
 	if crossSeedJS != "" {
 		crossSeedPath := filepath.Join(configDir, "config.js")
@@ -64,7 +69,9 @@ func newConfigEditFixture(t *testing.T, environment map[string]string, crossSeed
 	if err != nil {
 		t.Fatal(err)
 	}
-	service := New(Deps{Config: startup, ConfigStore: openedStore, LoadStoredConfig: load})
+	deps := Deps{Config: startup, ConfigStore: openedStore, LoadStoredConfig: load}
+	adjustDeps(&deps)
+	service := New(deps)
 	return configEditFixture{service: service, store: openedStore, load: load}
 }
 
@@ -763,5 +770,71 @@ func TestSetSetting_refusesTheRetiredCrossSeedKey(t *testing.T) {
 
 	if !errors.Is(err, ErrUnknownConfigKey) {
 		t.Fatalf("valeurObtenue %v, valeurAttendue ErrUnknownConfigKey", err)
+	}
+}
+
+func TestCommitConfigRequestsReloadWhenHookSet(t *testing.T) {
+	reloadRequests := 0
+	fixture := newConfigEditFixtureWithDeps(t, withSecretKey(map[string]string{}), "", func(deps *Deps) {
+		deps.RequestReload = func() { reloadRequests++ }
+	})
+	ctx := context.Background()
+
+	if err := fixture.service.SetSetting(ctx, "listen", json.RawMessage(`"127.0.0.1:9001"`)); err != nil {
+		t.Fatal(err)
+	}
+
+	view, err := fixture.service.ConfigView(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reloadRequests != 1 || !view.ReloadPending || view.RestartRequired {
+		t.Fatalf("valeurObtenue requests %d pending %v restart %v, valeurAttendue 1 true false", reloadRequests, view.ReloadPending, view.RestartRequired)
+	}
+}
+
+func TestCommitConfigKeepsRestartRequiredWithoutHook(t *testing.T) {
+	fixture := newConfigEditFixture(t, withSecretKey(map[string]string{}), "")
+	ctx := context.Background()
+
+	if err := fixture.service.SetSetting(ctx, "listen", json.RawMessage(`"127.0.0.1:9001"`)); err != nil {
+		t.Fatal(err)
+	}
+
+	view, err := fixture.service.ConfigView(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !view.RestartRequired || view.ReloadPending {
+		t.Fatalf("valeurObtenue restart %v pending %v, valeurAttendue true false", view.RestartRequired, view.ReloadPending)
+	}
+}
+
+func TestCommitConfigRefusedWriteDoesNotRequestReload(t *testing.T) {
+	reloadRequests := 0
+	fixture := newConfigEditFixtureWithDeps(t, withSecretKey(map[string]string{}), "", func(deps *Deps) {
+		deps.RequestReload = func() { reloadRequests++ }
+	})
+	ctx := context.Background()
+
+	err := fixture.service.SetSetting(ctx, "linkType", json.RawMessage(`"not-a-link-type"`))
+
+	view, _ := fixture.service.ConfigView(ctx)
+	if err == nil || reloadRequests != 0 || view.ReloadPending {
+		t.Fatalf("valeurObtenue err %v requests %d pending %v, valeurAttendue an error, 0 and false", err, reloadRequests, view.ReloadPending)
+	}
+}
+
+func TestConfigViewReportsPreviousReloadError(t *testing.T) {
+	fixture := newConfigEditFixtureWithDeps(t, withSecretKey(map[string]string{}), "", func(deps *Deps) {
+		deps.ReloadError = "boom"
+	})
+
+	view, err := fixture.service.ConfigView(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if view.ReloadError != "boom" {
+		t.Fatalf("valeurObtenue %q, valeurAttendue %q", view.ReloadError, "boom")
 	}
 }
