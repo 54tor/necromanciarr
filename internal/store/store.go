@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -83,10 +84,11 @@ CREATE TABLE IF NOT EXISTS indexer_cache (
 CREATE INDEX IF NOT EXISTS indexer_cache_expiry ON indexer_cache(indexer, expires_at);
 CREATE TABLE IF NOT EXISTS provider_search_cache (
 	query_key TEXT PRIMARY KEY,
-	items_json TEXT NOT NULL,
+	items_json BLOB NOT NULL,
+	items_bytes INTEGER NOT NULL,
 	expires_at INTEGER NOT NULL
 );
-CREATE INDEX IF NOT EXISTS provider_search_cache_expiry ON provider_search_cache(expires_at);
+CREATE INDEX IF NOT EXISTS provider_search_cache_expiry ON provider_search_cache(expires_at, items_bytes);
 CREATE TABLE IF NOT EXISTS indexer_searched (
 	media_group_key TEXT NOT NULL,
 	indexer TEXT NOT NULL,
@@ -132,7 +134,8 @@ type MediaMetadata struct {
 
 // Store donne accès à la base SQLite ; sûr pour un usage concurrent via database/sql.
 type Store struct {
-	database *sql.DB
+	database          *sql.DB
+	providerCachePuts atomic.Uint64
 }
 
 // pragmaQuery attend 5 s sur un verrou au lieu d'échouer et active les clés étrangères (désactivées par défaut dans

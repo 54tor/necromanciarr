@@ -72,23 +72,67 @@ func TestProviderSearchCachePurgesExpiredRowsOnWrite(t *testing.T) {
 	}
 }
 
-func TestProviderSearchCacheKeepsRowCountUnderTheBound(t *testing.T) {
+func putProviderAnswer(t *testing.T, openedStore *Store, key string, items []byte, writtenAt time.Time, limits providerSearchCacheLimits) {
+	t.Helper()
+	if err := openedStore.putProviderSearchCache(context.Background(), key, items, writtenAt, limits); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func providerAnswerIsCached(t *testing.T, openedStore *Store, key string) bool {
+	t.Helper()
+	_, found, err := openedStore.GetProviderSearchCache(context.Background(), key, providerCacheNow.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return found
+}
+
+func TestProviderSearchCacheEvictsOldestRowsBeyondTheRowBound(t *testing.T) {
 	openedStore := openTestStore(t)
-	for index := 0; index < ProviderSearchCacheMaxRows+5; index++ {
-		writtenAt := providerCacheNow.Add(time.Duration(index) * time.Second)
-		if err := openedStore.PutProviderSearchCache(context.Background(), fmt.Sprintf("k%d", index), []byte(`[]`), writtenAt); err != nil {
+	limits := providerSearchCacheLimits{maxRows: 3, maxTotalBytes: 1 << 20, checkInterval: 1, evictionBatch: 1}
+	for index := 0; index < 5; index++ {
+		putProviderAnswer(t, openedStore, fmt.Sprintf("k%d", index), []byte(`[]`), providerCacheNow.Add(time.Duration(index)*time.Second), limits)
+	}
+	if rowCount := countProviderCacheRows(t, openedStore); rowCount != 3 {
+		t.Fatalf("valeurObtenue %d rows, valeurAttendue 3", rowCount)
+	}
+	if providerAnswerIsCached(t, openedStore, "k0") || providerAnswerIsCached(t, openedStore, "k1") {
+		t.Fatal("valeurObtenue the oldest rows kept, valeurAttendue them evicted")
+	}
+	if !providerAnswerIsCached(t, openedStore, "k4") {
+		t.Fatal("valeurObtenue the newest row missing, valeurAttendue it kept")
+	}
+}
+
+func TestProviderSearchCacheEvictsOldestRowsBeyondTheTotalBytesBound(t *testing.T) {
+	openedStore := openTestStore(t)
+	limits := providerSearchCacheLimits{maxRows: 100, maxTotalBytes: 25, checkInterval: 1, evictionBatch: 1}
+	for index := 0; index < 4; index++ {
+		putProviderAnswer(t, openedStore, fmt.Sprintf("k%d", index), bytes.Repeat([]byte("x"), 10), providerCacheNow.Add(time.Duration(index)*time.Second), limits)
+	}
+	if rowCount := countProviderCacheRows(t, openedStore); rowCount != 2 {
+		t.Fatalf("valeurObtenue %d rows, valeurAttendue 2", rowCount)
+	}
+	if providerAnswerIsCached(t, openedStore, "k1") || !providerAnswerIsCached(t, openedStore, "k3") {
+		t.Fatal("valeurObtenue wrong rows kept, valeurAttendue the two newest")
+	}
+}
+
+func TestProviderSearchCacheKeepsAllRowsOfALargeMatchRun(t *testing.T) {
+	openedStore := openTestStore(t)
+	const groupCount = 5000
+	for index := 0; index < groupCount; index++ {
+		writtenAt := providerCacheNow.Add(time.Duration(index) * time.Millisecond)
+		if err := openedStore.PutProviderSearchCache(context.Background(), fmt.Sprintf("group-%d", index), []byte(`[]`), writtenAt); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if rowCount := countProviderCacheRows(t, openedStore); rowCount != ProviderSearchCacheMaxRows {
-		t.Fatalf("valeurObtenue %d rows, valeurAttendue %d", rowCount, ProviderSearchCacheMaxRows)
+	if rowCount := countProviderCacheRows(t, openedStore); rowCount != groupCount {
+		t.Fatalf("valeurObtenue %d rows, valeurAttendue %d", rowCount, groupCount)
 	}
-	readAt := providerCacheNow.Add(time.Hour)
-	if _, found, _ := openedStore.GetProviderSearchCache(context.Background(), "k0", readAt); found {
-		t.Fatal("valeurObtenue the oldest row kept, valeurAttendue it evicted")
-	}
-	if _, found, _ := openedStore.GetProviderSearchCache(context.Background(), fmt.Sprintf("k%d", ProviderSearchCacheMaxRows+4), readAt); !found {
-		t.Fatal("valeurObtenue the newest row missing, valeurAttendue it kept")
+	if !providerAnswerIsCached(t, openedStore, "group-0") {
+		t.Fatal("valeurObtenue the first group evicted, valeurAttendue it kept")
 	}
 }
 
