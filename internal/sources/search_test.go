@@ -225,11 +225,9 @@ func containsError(errs []error, target error) bool {
 	return slices.ContainsFunc(errs, func(candidateErr error) bool { return errors.Is(candidateErr, target) })
 }
 
-func TestSearch_fallsBackToTextQueryWithoutIDParam(t *testing.T) {
+func TestSearch_sendsTheTextQueryOfAFilm(t *testing.T) {
 	setup := newSearchSetup(t)
-	caps := movieCaps()
-	caps.Modes["movie"] = []string{"q"}
-	indexer := setup.add(indexerA, caps)
+	indexer := setup.add(indexerA, movieCaps())
 
 	_, _, err := runSearch(t, setup.chain(t), movieQuery(4*gibibyte))
 	if err != nil {

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -211,7 +212,7 @@ func TestMatch_searchesIndexersOnlyForUncoveredGroups(t *testing.T) {
 		t.Fatalf("valeurObtenue %+v queries %+v, valeurAttendue the provider candidate and one search", result, indexer.queries)
 	}
 	for _, query := range indexer.queries {
-		if query.TMDBID == 603 || strings.Contains(query.Text, "Covered") {
+		if strings.Contains(query.Text, "Covered") {
 			t.Fatalf("valeurObtenue query %+v, valeurAttendue no search for the covered group", query)
 		}
 	}
@@ -507,5 +508,40 @@ func TestSearchIndexers_skipsAGroupWithoutTitle(t *testing.T) {
 
 	if indexer.requests() != 0 || len(result.Indexers) != 0 {
 		t.Fatalf("valeurObtenue requests %d report %+v, valeurAttendue no request and no quota counted", indexer.requests(), result.Indexers)
+	}
+}
+
+func TestIndexerGroups_splitFilmsOfAFlatFolderByTitle(t *testing.T) {
+	files := []store.MediaFile{
+		{Path: "/home/u/media/Films/Alpha.mkv", Title: "Alpha"},
+		{Path: "/home/u/media/Films/Beta.mkv", Title: " beta "},
+		{Path: "/home/u/media/Films/Beta.cut.mkv", Title: "Beta"},
+		{Path: "/home/u/media/Serie/S01E01.mkv", Title: "Serie", Season: 1},
+		{Path: "/home/u/media/Serie/S02E01.mkv", Title: "Serie", Season: 2},
+	}
+
+	valeurObtenue := indexerGroups(files)
+
+	if len(valeurObtenue) != 4 || len(valeurObtenue[indexerGroupKey{folder: "/home/u/media/Films", title: "beta"}]) != 2 ||
+		len(valeurObtenue[indexerGroupKey{folder: "/home/u/media/Serie", title: "serie", season: 2}]) != 1 {
+		t.Fatalf("valeurObtenue %+v, valeurAttendue Alpha, Beta (2 files), Serie season 1 and Serie season 2", valeurObtenue)
+	}
+}
+
+func TestSearchIndexers_searchesEachFilmOfAFlatFolder(t *testing.T) {
+	testCase := newIndexerMatchCase(t)
+	testCase.addMovie("/home/u/media/Films/alpha.mkv", 3*gibibyte, "Alpha")
+	testCase.addMovie("/home/u/media/Films/beta.mkv", 4*gibibyte, "Beta")
+	indexer := testCase.addIndexer(indexerSameTracker, sealedTracker)
+
+	testCase.run()
+
+	texts := []string{}
+	for _, query := range indexer.queries {
+		texts = append(texts, query.Text)
+	}
+	slices.Sort(texts)
+	if !slices.Equal(texts, []string{"Alpha 2001", "Beta 2001"}) {
+		t.Fatalf("valeurObtenue %v, valeurAttendue one text query per film", texts)
 	}
 }

@@ -27,7 +27,7 @@ type MediaQuery struct {
 	Season int
 	// Episode vaut 0 pour un groupe de plusieurs fichiers (pack de saison) ; Season et Episode à 0 : inconnus.
 	Episode int
-	// Series distingue une série (Sonarr, t=tvsearch) d'un film (Radarr, t=movie).
+	// Series distingue une série (saison, épisode) d'un film (année).
 	Series bool
 	// Sizes sont les tailles exactes des fichiers locaux du groupe : la preuve de taille et le seuil bas s'y réfèrent.
 	Sizes []int64

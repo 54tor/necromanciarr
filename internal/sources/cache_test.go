@@ -97,20 +97,14 @@ func TestCache_neverStoresDownloadURL(t *testing.T) {
 
 	_, _, _ = chain.SearchCandidates(context.Background(), movieQuery(4*gibibyte), chain.NewBudget())
 
-	var rows []string
-	for _, query := range []torznab.Query{{Mode: "search", Text: searchTitle + " 1999"}} {
-		if items, found, _ := cacheRow(t, usage, indexerA, query, time.Now()); found {
-			rows = append(rows, string(items))
-		}
-	}
-	if len(rows) == 0 {
+	items, found, _ := cacheRow(t, usage, indexerA, torznab.Query{Mode: "search", Text: searchTitle + " 1999"}, time.Now())
+	if !found {
 		t.Fatal("valeurObtenue no cached row, valeurAttendue the answer cached")
 	}
-	for _, row := range rows {
-		for _, secret := range []string{"apikey", "fake-api-key", passkey, "/dl/", "release.torrent", "magnet:", "127.0.0.1", "http"} {
-			if strings.Contains(row, secret) {
-				t.Fatalf("valeurObtenue row %s containing %q, valeurAttendue no download URL, key, host or magnet", row, secret)
-			}
+	row := string(items)
+	for _, secret := range []string{"apikey", "fake-api-key", passkey, "/dl/", "release.torrent", "magnet:", "127.0.0.1", "http"} {
+		if strings.Contains(row, secret) {
+			t.Fatalf("valeurObtenue row %s containing %q, valeurAttendue no download URL, key, host or magnet", row, secret)
 		}
 	}
 }

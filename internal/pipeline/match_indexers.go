@@ -10,6 +10,7 @@ import (
 	"maps"
 	"path"
 	"slices"
+	"strings"
 	"time"
 
 	"necromanciarr/internal/libraryprovider"
@@ -19,14 +20,16 @@ import (
 	"necromanciarr/internal/torrentcheck"
 )
 
-// indexerGroupKey est un groupe cherché chez les indexeurs : un dossier, découpé par saison (0 pour un film).
+// indexerGroupKey est un groupe cherché chez les indexeurs : un dossier, découpé par titre normalisé (plusieurs films
+// peuvent partager un dossier) et par saison (0 pour un film).
 type indexerGroupKey struct {
 	folder string
+	title  string
 	season int
 }
 
 func compareIndexerGroupKeys(left, right indexerGroupKey) int {
-	return cmp.Or(cmp.Compare(left.folder, right.folder), cmp.Compare(left.season, right.season))
+	return cmp.Or(cmp.Compare(left.folder, right.folder), cmp.Compare(left.title, right.title), cmp.Compare(left.season, right.season))
 }
 
 // groupByFolder regroupe les fichiers par dossier parent du chemin stocké (local ou sftp://, séparateur /).
@@ -123,13 +126,13 @@ func recordSearchRefusals(result *Result, err error) (stop bool, stopErr error) 
 	}
 }
 
-// indexerGroups regroupe par dossier parent, une série étant découpée par saison ; les fichiers d'un groupe sont triés
+// indexerGroups regroupe par dossier parent et titre, une série étant découpée par saison ; les fichiers d'un groupe sont triés
 // par chemin pour que titre et année ne dépendent pas de l'ordre de lecture.
 func indexerGroups(files []store.MediaFile) map[indexerGroupKey][]store.MediaFile {
 	groups := map[indexerGroupKey][]store.MediaFile{}
 	for folder, folderFiles := range groupByFolder(files) {
 		for _, file := range folderFiles {
-			key := indexerGroupKey{folder: folder, season: file.Season}
+			key := indexerGroupKey{folder: folder, title: strings.ToLower(strings.TrimSpace(file.Title)), season: file.Season}
 			groups[key] = append(groups[key], file)
 		}
 	}
@@ -139,11 +142,11 @@ func indexerGroups(files []store.MediaFile) map[indexerGroupKey][]store.MediaFil
 	return groups
 }
 
-// groupKeyOf identifie le groupe et l'état de ses fichiers sans candidat : l'empreinte du dossier, de la saison et des
+// groupKeyOf identifie le groupe et l'état de ses fichiers sans candidat : l'empreinte du dossier, du titre, de la saison et des
 // tailles encore à couvrir (triées). Une bibliothèque qui change donne une autre clé, donc une nouvelle recherche.
 func groupKeyOf(key indexerGroupKey, uncovered []int64) string {
 	sizes := slices.Sorted(slices.Values(uncovered))
-	digest := sha256.Sum256([]byte(fmt.Sprintf("folder=%s;season=%d;sizes=%v", key.folder, key.season, sizes)))
+	digest := sha256.Sum256([]byte(fmt.Sprintf("folder=%s;title=%s;season=%d;sizes=%v", key.folder, key.title, key.season, sizes)))
 	return hex.EncodeToString(digest[:])
 }
 
