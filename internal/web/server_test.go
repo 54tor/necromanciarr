@@ -59,7 +59,7 @@ func TestRun_refusesANonLoopbackListenWithoutToken(t *testing.T) {
 	t.Cleanup(func() { _ = listener.Close() })
 	handler := newTestHandler(t, &fakeService{}, config.Config{ListenAddr: "0.0.0.0:8787"})
 
-	err = Run(context.Background(), listener, handler)
+	err = Run(context.Background(), nil, listener, handler)
 
 	if err == nil || !strings.Contains(err.Error(), "NECROMANCIARR_AUTH_TOKEN") {
 		t.Fatalf("gotValue %v, expectedValue a refusal naming the token variable", err)

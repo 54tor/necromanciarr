@@ -122,9 +122,10 @@ func NewServer(ctx context.Context, handler http.Handler) *http.Server {
 	return server
 }
 
-// Run sert handler sur listener jusqu'à l'annulation de ctx, puis arrête le serveur proprement (requêtes en cours
-// terminées sous 10 s) et attend la fin des jobs. Hors boucle locale sans jeton, il refuse sans servir.
-func Run(ctx context.Context, listener net.Listener, handler *Handler) error {
+// Run sert handler sur listener jusqu'à l'annulation de ctx ou la fermeture de stop, puis arrête le serveur proprement
+// (requêtes en cours terminées sous 10 s) et attend la fin des jobs. stop arrête sans annuler le contexte des requêtes
+// en cours ; nil : seul ctx arrête. Hors boucle locale sans jeton, il refuse sans servir.
+func Run(ctx context.Context, stop <-chan struct{}, listener net.Listener, handler *Handler) error {
 	if err := config.ValidateServe(handler.settings); err != nil {
 		return err
 	}
@@ -135,13 +136,19 @@ func Run(ctx context.Context, listener net.Listener, handler *Handler) error {
 	select {
 	case serveErr = <-served:
 	case <-ctx.Done():
-		shutdownContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
-		defer cancel()
-		serveErr = server.Shutdown(shutdownContext)
+		serveErr = shutdown(ctx, server)
+	case <-stop:
+		serveErr = shutdown(ctx, server)
 	}
 	handler.Wait()
 	if errors.Is(serveErr, http.ErrServerClosed) {
 		return nil
 	}
 	return serveErr
+}
+
+func shutdown(ctx context.Context, server *http.Server) error {
+	shutdownContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
+	defer cancel()
+	return server.Shutdown(shutdownContext)
 }

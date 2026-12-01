@@ -5,6 +5,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"slices"
 
 	"necromanciarr/internal/app"
 	"necromanciarr/internal/config"
@@ -38,10 +39,13 @@ func serveLoop(ctx context.Context, args []string, out *printer, settings config
 	}
 	for {
 		reloadRequested, exitCode := loop.serve(ctx, round)
-		if !reloadRequested {
+		if !reloadRequested || ctx.Err() != nil {
 			return exitCode
 		}
 		round, err = loop.reload(ctx, round.settings)
+		if ctx.Err() != nil {
+			return successExitCode
+		}
 		if err != nil {
 			return out.failure(err)
 		}
@@ -82,6 +86,7 @@ func (loop reloadLoop) open(ctx context.Context, settings config.Config, previou
 	return servedRound{settings: settings, service: service, closer: closer, health: health, listener: listener}, nil
 }
 
+// reload ne se replie pas quand ctx est annulé : l'arrêt normal l'emporte.
 func (loop reloadLoop) reload(ctx context.Context, previousSettings config.Config) (servedRound, error) {
 	loop.clearPendingRequests()
 	loop.logInfo(ctx, web.LogCodeServerReloading, i18n.KeyLogServerReloading, nil)
@@ -93,12 +98,17 @@ func (loop reloadLoop) reload(ctx context.Context, previousSettings config.Confi
 		}
 		err = openErr
 	}
-	reloadError := loop.out.redact(errorMessage(loop.out.translator, err))
+	if ctx.Err() != nil {
+		return servedRound{}, ctx.Err()
+	}
+	secrets := slices.Concat(previousSettings.KnownSecrets(), settings.KnownSecrets())
+	reloadError := config.RedactText(stripControlCharacters(errorMessage(loop.out.translator, err)), secrets...)
 	web.LogLine(ctx, web.NewLogger(loop.out.stderr), loop.out.translator, slog.LevelWarn, web.LogCodeServerReloadFailed,
-		i18n.KeyLogServerReloadFailed, map[string]string{"error": reloadError}, loop.out.secrets...)
+		i18n.KeyLogServerReloadFailed, map[string]string{"error": reloadError}, secrets...)
 	return loop.open(ctx, previousSettings, reloadError)
 }
 
+// reread rend aussi la configuration relue quand seule sa validation échoue, pour en masquer les secrets.
 func (loop reloadLoop) reread() (config.Config, error) {
 	settings, err := loadConfig(loop.args)
 	if err != nil {
@@ -116,8 +126,9 @@ func (loop reloadLoop) serve(ctx context.Context, round servedRound) (bool, int)
 	handler := web.NewHandler(roundContext, round.service, round.health, round.settings)
 	handler.UseLogger(web.NewLogger(loop.out.stderr))
 	reloadDecision := make(chan bool, 1)
-	go loop.awaitReload(ctx, roundContext, handler, cancelRound, reloadDecision)
-	err := web.Run(roundContext, round.listener, handler)
+	stopServing := make(chan struct{})
+	go loop.awaitReload(ctx, roundContext, handler, stopServing, reloadDecision)
+	err := web.Run(roundContext, stopServing, round.listener, handler)
 	cancelRound()
 	reloadRequested := <-reloadDecision
 	if err != nil {
@@ -126,15 +137,16 @@ func (loop reloadLoop) serve(ctx context.Context, round servedRound) (bool, int)
 	return reloadRequested, successExitCode
 }
 
-// awaitReload vide les jobs avant d'arrêter le tour ; une annulation de ctx pendant la vidange l'emporte.
-func (loop reloadLoop) awaitReload(ctx, roundContext context.Context, handler *web.Handler, cancelRound context.CancelFunc, decision chan<- bool) {
+// awaitReload vide les jobs puis arrête le serveur sans annuler les requêtes en cours : la réponse de l'enregistrement
+// part encore. Une annulation de ctx pendant la vidange l'emporte.
+func (loop reloadLoop) awaitReload(ctx, roundContext context.Context, handler *web.Handler, stopServing chan<- struct{}, decision chan<- bool) {
 	select {
 	case <-roundContext.Done():
 		decision <- false
 	case <-loop.reloadRequests:
 		handler.Drain()
 		decision <- ctx.Err() == nil
-		cancelRound()
+		close(stopServing)
 	}
 }
 

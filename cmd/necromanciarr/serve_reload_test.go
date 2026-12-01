@@ -39,15 +39,23 @@ type reloadHarness struct {
 	service      app.Service
 	failures     map[int]error
 	openingCount atomic.Int32
+	// beforeOpening, s'il est posé, s'exécute avant chaque ouverture ; une ouverture sous un contexte annulé échoue.
+	beforeOpening func(openingNumber int)
 }
 
 func useReloadHarness(t *testing.T, service app.Service, failures map[int]error) *reloadHarness {
 	t.Helper()
 	harness := &reloadHarness{openings: make(chan serviceOpening, 8), addresses: useLoopbackListen(t), service: service, failures: failures}
 	previousService := openService
-	openService = func(_ context.Context, settings config.Config, _ app.StoredConfigLoader, options ...app.Option) (app.Service, io.Closer, error) {
+	openService = func(ctx context.Context, settings config.Config, _ app.StoredConfigLoader, options ...app.Option) (app.Service, io.Closer, error) {
 		openingNumber := int(harness.openingCount.Add(1))
+		if harness.beforeOpening != nil {
+			harness.beforeOpening(openingNumber)
+		}
 		harness.openings <- serviceOpening{settings: settings, deps: depsFrom(options), service: service}
+		if ctx.Err() != nil {
+			return nil, nil, ctx.Err()
+		}
 		if failure := harness.failures[openingNumber]; failure != nil {
 			return nil, nil, failure
 		}
@@ -150,7 +158,7 @@ func receiveOpening(t *testing.T, openings chan serviceOpening) serviceOpening {
 	case opening := <-openings:
 		return opening
 	case <-time.After(openingWaitTimeout):
-		t.Fatal("gotValue no service opening, expectedValue one")
+		t.Fatal("valeurObtenue no service opening, valeurAttendue one")
 		return serviceOpening{}
 	}
 }
@@ -159,7 +167,7 @@ func expectNoOpening(t *testing.T, openings chan serviceOpening, reason string) 
 	t.Helper()
 	select {
 	case opening := <-openings:
-		t.Fatalf("gotValue an opening with %+v, expectedValue none: %s", opening.settings.LinkCategory, reason)
+		t.Fatalf("valeurObtenue an opening with %+v, valeurAttendue none: %s", opening.settings.LinkCategory, reason)
 	case <-time.After(noOpeningQuietDelay):
 	}
 }
@@ -169,7 +177,7 @@ func receiveSignal(t *testing.T, signals chan struct{}, what string) {
 	select {
 	case <-signals:
 	case <-time.After(openingWaitTimeout):
-		t.Fatalf("gotValue nothing, expectedValue %s", what)
+		t.Fatalf("valeurObtenue nothing, valeurAttendue %s", what)
 	}
 }
 
@@ -196,16 +204,18 @@ func reloadEnvironment(category string) map[string]string {
 
 func TestServeReloadsConfigurationOnRequest(t *testing.T) {
 	useMutableEnvironment(t, reloadEnvironment(""))
-	openings, _ := useRealOpenings(t)
+	openings, addresses := useRealOpenings(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	outcome := startServe(ctx, []string{"--config-dir", t.TempDir(), "--language", "en"})
 	first := receiveOpening(t, openings)
+	<-addresses
 
 	if err := first.service.SetSetting(ctx, "linkCategory", json.RawMessage(`"reloaded"`)); err != nil {
 		t.Fatal(err)
 	}
 	second := receiveOpening(t, openings)
+	probe(t, <-addresses)
 	cancel()
 	result := waitOutcome(t, outcome)
 
@@ -231,9 +241,17 @@ func TestServeReloadSkippedForARefusedWrite(t *testing.T) {
 	if refusal == nil {
 		t.Fatal("valeurObtenue nil, valeurAttendue the invalid write refused")
 	}
-	expectNoOpening(t, openings, "a refused write must not reload")
+	if err := first.service.SetSetting(ctx, "linkCategory", json.RawMessage(`"after"`)); err != nil {
+		t.Fatal(err)
+	}
+	next := receiveOpening(t, openings)
 	cancel()
 	waitOutcome(t, outcome)
+
+	valeurAttendue, valeurObtenue := "after", next.settings.LinkCategory
+	if valeurObtenue != valeurAttendue || len(openings) != 0 {
+		t.Fatalf("valeurObtenue %q then %d more openings, valeurAttendue %q only: a refused write must not reload", valeurObtenue, len(openings), valeurAttendue)
+	}
 }
 
 func TestServeReloadWaitsForRunningJob(t *testing.T) {
@@ -270,7 +288,7 @@ func TestServeReloadWaitsForRunningJob(t *testing.T) {
 
 func TestServeReloadFailureKeepsPreviousConfiguration(t *testing.T) {
 	environment := useMutableEnvironment(t, reloadEnvironment("first"))
-	unreachable := errors.New("sftp host unreachable with " + reloadTestToken)
+	unreachable := errors.New("cross-seed webhook unreachable with " + reloadTestToken)
 	harness := useReloadHarness(t, &fakeService{}, map[int]error{2: unreachable})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -340,7 +358,7 @@ func TestServeStopsOnContextCancellationWithoutReloading(t *testing.T) {
 }
 
 func TestServeCoalescesConcurrentReloadRequests(t *testing.T) {
-	useMutableEnvironment(t, reloadEnvironment(""))
+	environment := useMutableEnvironment(t, reloadEnvironment(""))
 	harness := useReloadHarness(t, &fakeService{}, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -349,13 +367,111 @@ func TestServeCoalescesConcurrentReloadRequests(t *testing.T) {
 
 	first.deps.RequestReload()
 	first.deps.RequestReload()
-	receiveOpening(t, harness.openings)
-	expectNoOpening(t, harness.openings, "two close requests make one reload")
+	second := receiveOpening(t, harness.openings)
+	environment.set("NECROMANCIARR_SEED_CATEGORY", "marker")
+	second.deps.RequestReload()
+	marker := receiveOpening(t, harness.openings)
 	cancel()
 	waitOutcome(t, outcome)
 
-	valeurAttendue, valeurObtenue := int32(2), harness.openingCount.Load()
+	if marker.settings.LinkCategory != "marker" {
+		t.Fatalf("valeurObtenue %q, valeurAttendue the marker reload right after the coalesced one", marker.settings.LinkCategory)
+	}
+	valeurAttendue, valeurObtenue := int32(3), harness.openingCount.Load()
 	if valeurObtenue != valeurAttendue {
 		t.Fatalf("valeurObtenue %d openings, valeurAttendue %d", valeurObtenue, valeurAttendue)
+	}
+}
+
+func putSetting(t *testing.T, address, key, value string) (int, string) {
+	t.Helper()
+	request, err := http.NewRequest(http.MethodPut, "http://"+address+"/api/config/settings/"+key, strings.NewReader(`{"value":`+value+`}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Host = reloadTestListen
+	request.Header.Set("Authorization", "Bearer "+reloadTestToken)
+	request.Header.Set("Content-Type", "application/json")
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	body, err := io.ReadAll(response.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return response.StatusCode, string(body)
+}
+
+func TestServeReloadAnswersTheSavingRequestBeforeReloading(t *testing.T) {
+	useMutableEnvironment(t, reloadEnvironment(""))
+	openings, addresses := useRealOpenings(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	outcome := startServe(ctx, []string{"--config-dir", t.TempDir(), "--listen", reloadTestListen})
+	receiveOpening(t, openings)
+
+	status, body := putSetting(t, <-addresses, "linkCategory", `"saved"`)
+	next := receiveOpening(t, openings)
+	cancel()
+	waitOutcome(t, outcome)
+
+	var view struct {
+		ReloadPending bool `json:"reloadPending"`
+	}
+	decodeErr := json.Unmarshal([]byte(body), &view)
+	valeurAttendue, valeurObtenue := http.StatusOK, status
+	if valeurObtenue != valeurAttendue || decodeErr != nil || !view.ReloadPending {
+		t.Fatalf("valeurObtenue %d %s, valeurAttendue %d with reloadPending true", valeurObtenue, body, valeurAttendue)
+	}
+	if next.settings.LinkCategory != "saved" || len(openings) != 0 {
+		t.Fatalf("valeurObtenue %q then %d more openings, valeurAttendue one reopening with the saved value", next.settings.LinkCategory, len(openings))
+	}
+}
+
+func TestServeStopsCleanlyWhenCancelledDuringTheReopen(t *testing.T) {
+	useMutableEnvironment(t, reloadEnvironment(""))
+	harness := useReloadHarness(t, &fakeService{}, nil)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	harness.beforeOpening = func(openingNumber int) {
+		if openingNumber == 2 {
+			cancel()
+		}
+	}
+	outcome := startServe(ctx, []string{"--config-dir", t.TempDir(), "--listen", reloadTestListen})
+	first := receiveOpening(t, harness.openings)
+
+	first.deps.RequestReload()
+	result := waitOutcome(t, outcome)
+
+	valeurAttendue, valeurObtenue := successExitCode, result.exitCode
+	if valeurObtenue != valeurAttendue || strings.Contains(result.stdout+result.stderr, "server_reload_failed") || harness.openingCount.Load() != 2 {
+		t.Fatalf("valeurObtenue %+v after %d openings, valeurAttendue exit %d, no reload failure, no fallback opening", result, harness.openingCount.Load(), valeurAttendue)
+	}
+}
+
+func TestServeReloadErrorRedactsPreviousAndNewSecrets(t *testing.T) {
+	const newToken = "reload-new-token-reload-new-token-x"
+	environment := useMutableEnvironment(t, reloadEnvironment(""))
+	failure := errors.New("store refused " + reloadTestToken + " and " + newToken)
+	harness := useReloadHarness(t, &fakeService{}, map[int]error{2: failure})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	outcome := startServe(ctx, []string{"--config-dir", t.TempDir(), "--listen", reloadTestListen})
+	first := receiveOpening(t, harness.openings)
+
+	environment.set("NECROMANCIARR_AUTH_TOKEN", newToken)
+	first.deps.RequestReload()
+	receiveOpening(t, harness.openings)
+	reopened := receiveOpening(t, harness.openings)
+	cancel()
+	result := waitOutcome(t, outcome)
+
+	valeurObtenue := reopened.deps.ReloadError + result.stdout + result.stderr
+	leaksASecret := strings.Contains(valeurObtenue, reloadTestToken) || strings.Contains(valeurObtenue, newToken)
+	if !strings.Contains(reopened.deps.ReloadError, "store refused") || leaksASecret {
+		t.Fatalf("valeurObtenue %q, valeurAttendue the error with both tokens masked", valeurObtenue)
 	}
 }
