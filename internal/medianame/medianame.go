@@ -61,8 +61,16 @@ func titleFolderName(directory string) string {
 	return folderName
 }
 
-func parseName(name string) Info {
-	release := rls.ParseString(name)
+var parseRelease = rls.ParseString
+
+func parseName(name string) (info Info) {
+	// La bibliothèque rls peut paniquer sur un nom hostile : le nom devient inconnu, le scan continue.
+	defer func() {
+		if recover() != nil {
+			info = Info{}
+		}
+	}()
+	release := parseRelease(name)
 	return Info{
 		Title:   strings.TrimSpace(release.Title),
 		Year:    release.Year,

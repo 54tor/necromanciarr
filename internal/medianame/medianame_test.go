@@ -1,6 +1,10 @@
 package medianame
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/moistari/rls"
+)
 
 func TestParse_ExtractsTitleAndYearFromMovieFileName(t *testing.T) {
 	valeurAttendue := Info{Title: "Film", Year: 1999}
@@ -101,6 +105,18 @@ func TestParse_KeepsEpisodeNameAsTitleInsteadOfShowFolder(t *testing.T) {
 func TestParse_ReturnsEmptyTitleForRootLevelSeasonFolder(t *testing.T) {
 	valeurAttendue := Info{Season: 1, Episode: 1}
 	valeurObtenue := Parse("/Season 1/S01E01.mkv")
+	if valeurObtenue != valeurAttendue {
+		t.Fatalf("attendu %+v, obtenu %+v", valeurAttendue, valeurObtenue)
+	}
+}
+
+func TestParse_ReturnsEmptyInfoWhenTheReleaseParserPanics(t *testing.T) {
+	original := parseRelease
+	parseRelease = func(string) rls.Release { panic("nom hostile") }
+	t.Cleanup(func() { parseRelease = original })
+
+	valeurAttendue := Info{}
+	valeurObtenue := Parse("/home/u/media/Film (1999)/Film.1999.1080p.mkv")
 	if valeurObtenue != valeurAttendue {
 		t.Fatalf("attendu %+v, obtenu %+v", valeurAttendue, valeurObtenue)
 	}
