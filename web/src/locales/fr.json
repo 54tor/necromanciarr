@@ -286,9 +286,9 @@
     "progress": {
       "label": "Progression de l’étape",
       "percent": "{percent} %",
-      "processed": "{count} traité | {count} traités",
-      "skipped": "{count} ignoré | {count} ignorés",
-      "failed": "{count} échec | {count} échecs"
+      "processed": "{count} traité | {count} traité | {count} traités",
+      "skipped": "{count} ignoré | {count} ignoré | {count} ignorés",
+      "failed": "{count} échec | {count} échec | {count} échecs"
     },
     "jobNumber": "n° {id}",
     "names": {

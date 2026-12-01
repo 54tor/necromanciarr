@@ -312,6 +312,38 @@ describe('StagesView', () => {
     expect(valueNow()).toBe('30')
   })
 
+  it('StagesView_hidesTheStaleProgressWhenTheServerIsUnreachable', async () => {
+    let answered = 0
+    installFakeApi({
+      'GET /api/jobs': () => {
+        answered += 1
+        if (answered > 1) return failure(500, 'failure')
+        return [
+          job({
+            progress: {
+              done: 10,
+              total: 40,
+              processed: 10,
+              skipped: 0,
+              failed: 0,
+              current: 'a.mkv',
+            },
+          }),
+        ]
+      },
+    })
+    const wrapper = mount(StagesView)
+    await flushPromises()
+    expect(wrapper.find('[data-testid="stage-progress"]').exists()).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(6000)
+    await flushPromises()
+
+    const valeurObtenue = wrapper.find('[data-testid="stage-progress"]').exists()
+    expect(wrapper.find('[data-testid="unreachable"]').exists()).toBe(true)
+    expect(valeurObtenue).toBe(false)
+  })
+
   it('StagesView_showsNoProgressBarForAFinishedJob', async () => {
     installFakeApi({
       'GET /api/jobs': () => [

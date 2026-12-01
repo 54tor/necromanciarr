@@ -286,9 +286,9 @@
     "progress": {
       "label": "Stage progress",
       "percent": "{percent}%",
-      "processed": "{count} processed | {count} processed",
-      "skipped": "{count} skipped | {count} skipped",
-      "failed": "{count} failure | {count} failures"
+      "processed": "{count} processed | {count} processed | {count} processed",
+      "skipped": "{count} skipped | {count} skipped | {count} skipped",
+      "failed": "{count} failures | {count} failure | {count} failures"
     },
     "jobNumber": "#{id}",
     "names": {

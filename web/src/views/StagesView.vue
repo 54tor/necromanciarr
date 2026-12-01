@@ -134,7 +134,7 @@ onMounted(refresh)
       </template>
       <template v-else>{{ t('stages.idle') }}</template>
     </p>
-    <StageProgress v-if="runningJob" :progress="runningJob.progress" />
+    <StageProgress v-if="runningJob && !unreachable" :progress="runningJob.progress" />
     <p
       v-if="unreachable"
       role="alert"

@@ -36,7 +36,9 @@ const counters = computed(() => {
         :aria-valuenow="doneClamped"
         :aria-valuemax="progress.total"
       />
-      <span class="shrink-0 tabular-nums">{{ t('stages.progress.percent', { percent }) }}</span>
+      <span class="shrink-0 tabular-nums" aria-hidden="true" data-testid="progress-percent">{{
+        t('stages.progress.percent', { percent })
+      }}</span>
     </div>
     <p class="text-muted-foreground">{{ counters }}</p>
     <p
