@@ -207,7 +207,7 @@ Un job dont l'action panique passe `failed` avec `internal error` ; la valeur de
 
 ### Jobs
 
-Les actions longues (étapes, dedupe, repair) répondent 202 avec un job `{id, action, state, started_at, finished_at, result, error}`, `state` valant `running`, `done` ou `failed`. Un seul job tourne à la fois : un second reçoit 409 `stage_running` (`another long action is running`) ; le verrou d'étape en base protège en plus contre un autre processus. Les 50 derniers jobs sont gardés en mémoire et perdus à l'arrêt ; le résultat durable est en base. Un job tourne dans le contexte du serveur : un arrêt l'annule.
+Les actions longues (étapes, dedupe, repair) répondent 202 avec un job `{id, action, state, started_at, finished_at, result, error}`, `state` valant `running`, `done` ou `failed`. Un seul job tourne à la fois : un second reçoit 409 `stage_running` (`another long action is running`) ; le verrou d'étape en base protège en plus contre un autre processus. Les 50 derniers jobs sont gardés en mémoire et perdus à l'arrêt ; le résultat durable est en base. Un job tourne dans le contexte du serveur : un arrêt l'annule. Pendant qu'une étape tourne, le job porte un objet `progress` `{done, total, processed, skipped, failed, current}`, absent tant que l'étape n'a rien publié ; `total` vaut 0 quand il est inconnu et le job garde son dernier instantané une fois terminé ou en échec. Ce que comptent `done`, `total` et `current` : `scan`, d'abord une racine à la fois (`done` : racines faites, `total` : nombre de racines, `current` : nom de la racine) avec, pendant son parcours, (`done` : fichiers média vus, `total` 0, `current` : nom du fichier), puis le contrôle des fichiers disparus (par racine) et le report des identifiants (`done`, `total` : fichiers ; `current` : nom du fichier), et la lecture de chaque source Radarr ou Sonarr (`source N`) ; `match`, un groupe d'identifiants externes à la fois (`tmdb N` ou `tvdb N`) ; `verify`, un candidat à la fois (infohash sur 12 caractères), avec `<infohash> — pieces X/Y` à chaque enregistrement de l'avancement (toutes les 64 pièces ou 5 s) ; `link` et `seed`, une proposition à la fois (infohash sur 12 caractères, ou `proposal N` si le candidat est introuvable), `seed` gardant ce libellé pendant l'attente du recontrôle qBittorrent (une heure au plus). L'avancement vit en mémoire : un redémarrage le perd, et la CLI n'affiche pas de progression.
 
 ### Erreurs
 
@@ -242,7 +242,7 @@ Application Vue embarquée dans le binaire, un seul thème sombre anthracite, ro
 | Propositions (défaut) | `#/propositions` | `proposals list/accept/reject/choose/accept-group/force` |
 | Déduplication | `#/deduplication` | `dedupe plan/apply` |
 | Liens | `#/liens` | `links list`, `repair scan/apply` |
-| Étapes | `#/etapes` | `scan match verify link seed`, suivi des jobs |
+| Étapes | `#/etapes` | `scan match verify link seed`, suivi des jobs avec leur progression |
 | Sources | `#/sources` | `sources list/test` |
 | Volumes | `#/volumes` | `volumes list/probe/commands` |
 | Configuration | `#/configuration` | `config get/set/unset`, `config item set/delete/unset` |
