@@ -179,7 +179,7 @@ Pour un client de l'API : seuls 401 `session_required` et 401 `bearer_disabled` 
 | POST | `/api/proposals/{id}/choose` | `proposals choose` | `{"candidate_id": n}` (le candidat de la proposition ou un membre de son litige) | 200 |
 | POST | `/api/proposals/{id}/force` | `proposals force` | `{"confirm": true}` | 200 |
 | POST | `/api/groups/{id}/accept` | `proposals accept-group` | | 200 |
-| POST | `/api/stages/{stage}/run` | `run` | `stage` parmi `scan match verify link seed` ; `?refresh=1` (ou `true`) pour `match` seulement : ignore le cache des recherches du fournisseur et le réécrit, toute autre étape ou valeur illisible donne 400 | 202, job |
+| POST | `/api/stages/{stage}/run` | `run` | `stage` parmi `scan match verify link seed` ; `?refresh=1` (ou `true`) pour `match` seulement : ignore le cache des recherches du fournisseur et le réécrit, `refresh=1` sur une autre étape, une valeur illisible (autre que `1`, `true`, `0`, `false`, ou clé répétée) ou un paramètre inconnu donne 400 | 202, job |
 | POST | `/api/dedupe/plan` | `dedupe plan` | | 202, job |
 | POST | `/api/dedupe/{id}/apply` | `dedupe apply` | `{"dry_run": bool, "accept_pending": bool}` | 202, job |
 | POST | `/api/repair/scan` | `repair scan` | `{"directory": "..."}` | 202, job |

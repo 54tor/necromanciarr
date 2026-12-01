@@ -300,6 +300,9 @@ func runStage(handler *Handler, request *http.Request) (any, int, error) {
 		if err := decodeBody(request, &struct{}{}); err != nil {
 			return nil, 0, err
 		}
+		if err := requireKnownQuery(request.URL.Query(), queryRefresh); err != nil {
+			return nil, 0, err
+		}
 		fresh, err := freshSearchRequested(request.URL.Query(), app.StageUsesSearchCache(stage))
 		if err != nil {
 			return nil, 0, err

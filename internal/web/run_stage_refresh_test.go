@@ -14,7 +14,7 @@ func runStageFreshSearchSeen(t *testing.T, target string) bool {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
 	if len(fake.freshSearchSeen) != 1 {
-		t.Fatalf("%s: gotValue %d RunStage calls, expectedValue 1", target, len(fake.freshSearchSeen))
+		t.Fatalf("%s: valeurObtenue %d RunStage calls, valeurAttendue 1", target, len(fake.freshSearchSeen))
 	}
 	return fake.freshSearchSeen[0]
 }
@@ -61,5 +61,18 @@ func TestRunStageRefreshWithAnUnreadableValueIsRefusedAndLeavesTheRunnerFree(t *
 	}
 	if valeurObtenue := runStageFreshSearchSeen(t, "/api/stages/match/run?refresh=1"); !valeurObtenue {
 		t.Fatal("valeurObtenue false, valeurAttendue the valid request to start after the refusals")
+	}
+}
+
+func TestRunStageUnknownQueryParameterIsRefusedBeforeAnyJob(t *testing.T) {
+	for _, target := range []string{"/api/stages/match/run?refesh=1", "/api/stages/scan/run?x=1", "/api/stages/match/run?refresh=1&x=1"} {
+		fake := &fakeService{}
+		handler := newTestHandler(t, fake, loopbackSettings())
+		response := serve(handler, apiRequest(http.MethodPost, target, `{}`))
+		expectError(t, target, readBody(t, response), response.Code, http.StatusBadRequest, errorCodeUsage)
+		handler.Wait()
+		if fake.called("RunStage") {
+			t.Fatalf("%s: valeurObtenue a RunStage call, valeurAttendue none", target)
+		}
 	}
 }
