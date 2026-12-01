@@ -57,6 +57,7 @@ export function useJobs() {
   // Après plusieurs sondages en échec, l'état « en cours » n'est plus fiable : on le dit.
   const unreachable = computed(() => failedPolls.value >= UNREACHABLE_AFTER_FAILED_POLLS)
   const ownWaiters = new Set<number>()
+  const stopping = ref(false)
   usePolling(
     refreshJobs,
     POLL_INTERVAL_MS,
@@ -79,8 +80,13 @@ export function useJobs() {
   async function stop(): Promise<void> {
     const jobToStop = runningJob.value
     if (!jobToStop) return
-    await call(() => api.cancelJob(jobToStop.id))
-    await refreshJobs()
+    stopping.value = true
+    try {
+      await call(() => api.cancelJob(jobToStop.id))
+      await refreshJobs()
+    } finally {
+      stopping.value = false
+    }
   }
 
   /** waitFor rend le job terminé, ou undefined après le délai ou au démontage de la vue (la chaîne s'arrête). */
@@ -100,5 +106,5 @@ export function useJobs() {
 
   onScopeDispose(() => [...ownWaiters].forEach((jobId) => waiters.get(jobId)?.(undefined)))
 
-  return { jobs, runningJob, busy, unreachable, start, stop, waitFor, refresh: refreshJobs }
+  return { jobs, runningJob, busy, unreachable, start, stop, stopping, waitFor, refresh: refreshJobs }
 }

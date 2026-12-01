@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { setLanguage } from '@/i18n'
-import { installFakeApi, resetAppState } from '@/test/fakeApi'
+import { failure, installFakeApi, resetAppState } from '@/test/fakeApi'
 import { job } from '@/test/fixtures'
 import { jobs, useJobs } from './useJobs'
 
@@ -17,18 +17,23 @@ vi.mock('vue-sonner', () => ({
   },
 }))
 
-async function finishRunningJob(finalState: 'done' | 'cancelled' = 'done'): Promise<void> {
-  installFakeApi({ 'GET /api/jobs': () => [job({ id: 1, state: finalState })] })
-  jobs.value = [job({ id: 1, state: 'running' })]
-  let refresh: () => Promise<void> = async () => undefined
+function mountUseJobs() {
+  let composable: ReturnType<typeof useJobs> | undefined
   const host = defineComponent({
     setup() {
-      refresh = useJobs().refresh
+      composable = useJobs()
       return () => null
     },
   })
   const wrapper = mount(host)
-  await refresh()
+  return { wrapper, jobsApi: composable as ReturnType<typeof useJobs> }
+}
+
+async function finishRunningJob(finalState: 'done' | 'cancelled' = 'done'): Promise<void> {
+  installFakeApi({ 'GET /api/jobs': () => [job({ id: 1, state: finalState })] })
+  jobs.value = [job({ id: 1, state: 'running' })]
+  const { wrapper, jobsApi } = mountUseJobs()
+  await jobsApi.refresh()
   await flushPromises()
   wrapper.unmount()
 }
@@ -69,16 +74,9 @@ describe('useJobs stop', () => {
       'POST /api/jobs/{id}/cancel': () => job({ id: 4, state: 'cancelled' }),
     })
     jobs.value = [job({ id: 4, state: 'running' })]
-    let stop: () => Promise<void> = async () => undefined
-    const host = defineComponent({
-      setup() {
-        stop = useJobs().stop
-        return () => null
-      },
-    })
-    const wrapper = mount(host)
+    const { wrapper, jobsApi } = mountUseJobs()
 
-    await stop()
+    await jobsApi.stop()
     await flushPromises()
     wrapper.unmount()
 
@@ -91,5 +89,52 @@ describe('useJobs stop', () => {
 
     expect(toastInfo).toHaveBeenCalledWith('Tâche arrêtée.')
     expect(toastError).not.toHaveBeenCalled()
+  })
+
+  it('useJobs_stopShowsTheLocalizedErrorAndStillRefreshesWhenTheJobIsNotRunning', async () => {
+    const calls = installFakeApi({
+      'GET /api/jobs': () => [job({ id: 4, state: 'done' })],
+      'POST /api/jobs/{id}/cancel': () => failure(409, 'job_not_running'),
+    })
+    jobs.value = [job({ id: 4, state: 'running' })]
+    const { wrapper, jobsApi } = mountUseJobs()
+
+    await jobsApi.stop()
+    await flushPromises()
+    wrapper.unmount()
+
+    const messageAttendu = 'Ce job n’est plus en cours.'
+    expect(toastError).toHaveBeenCalledWith(messageAttendu)
+    expect(calls.map((call) => call.path)).toContain('/api/jobs')
+  })
+
+  it('useJobs_stoppingStaysTrueUntilTheCancelRequestEnds', async () => {
+    let release: () => void = () => undefined
+    installFakeApi({
+      'GET /api/jobs': () => [job({ id: 4, state: 'cancelled' })],
+      'POST /api/jobs/{id}/cancel': () => job({ id: 4, state: 'cancelled' }),
+    })
+    const answerNow = globalThis.fetch
+    vi.stubGlobal(
+      'fetch',
+      (input: string, init?: RequestInit) =>
+        new Promise((resolve) => {
+          const answer = () => resolve(answerNow(input, init))
+          if (input.endsWith('/cancel')) release = answer
+          else answer()
+        }),
+    )
+    jobs.value = [job({ id: 4, state: 'running' })]
+    const { wrapper, jobsApi } = mountUseJobs()
+
+    const stopPromise = jobsApi.stop()
+    await flushPromises()
+    const stoppingPendant = jobsApi.stopping.value
+    release()
+    await stopPromise
+    wrapper.unmount()
+
+    expect(stoppingPendant).toBe(true)
+    expect(jobsApi.stopping.value).toBe(false)
   })
 })

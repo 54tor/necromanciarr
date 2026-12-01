@@ -475,4 +475,28 @@ describe('StagesView', () => {
 
     expect(pill.text()).toContain('Arrêté')
   })
+
+  it('StagesView_disablesTheStopButtonWhileTheCancelRequestIsInFlight', async () => {
+    installFakeApi({
+      'GET /api/jobs': () => [job({ id: 3 })],
+      'POST /api/jobs/{id}/cancel': () => job({ id: 3, state: 'cancelled' }),
+    })
+    const answerNow = globalThis.fetch
+    vi.stubGlobal('fetch', (input: string, init?: RequestInit) =>
+      input.endsWith('/cancel') ? new Promise(() => undefined) : answerNow(input, init),
+    )
+    const wrapper = mount(StagesView, { attachTo: document.body })
+    await flushPromises()
+    await wrapper.find('button[data-action="stop-job"]').trigger('click')
+    await flushPromises()
+    document.body
+      .querySelector<HTMLButtonElement>('[data-testid="confirm-dialog-confirm"]')
+      ?.click()
+    await flushPromises()
+
+    const stopButton = wrapper.find('button[data-action="stop-job"]')
+    wrapper.unmount()
+
+    expect(stopButton.attributes('disabled')).toBeDefined()
+  })
 })

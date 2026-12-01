@@ -31,7 +31,7 @@ import {
 } from '@/lib/stageSummary'
 import { warningText } from '@/lib/warnings'
 
-const { jobs, runningJob, busy, unreachable, start, stop, refresh } = useJobs()
+const { jobs, runningJob, busy, unreachable, start, stop, stopping, refresh } = useJobs()
 const stopConfirmOpen = ref(false)
 
 const STAGES: readonly StageName[] = ['scan', 'match', 'verify', 'link', 'seed']
@@ -138,6 +138,7 @@ onMounted(refresh)
           v-if="runningJob"
           variant="destructive"
           data-action="stop-job"
+          :disabled="stopping"
           data-scope="toolbar"
           @click="stopConfirmOpen = true"
         >
