@@ -47,7 +47,7 @@ type fakeService struct {
 	errors      map[string]error
 	forceErrors map[int64]error
 	stageGate   chan struct{}
-	// freshSearchSeen note, par appel de RunStage, si le contexte portait le drapeau de recherche fraîche.
+	// freshSearchSeen note, par appel de RunStage, si le contexte contenait le drapeau de recherche fraîche.
 	freshSearchSeen []bool
 	lastFilter      app.ProposalFilter
 	lastLinks       app.LinkFilter

@@ -70,7 +70,7 @@ func TestVerifyStopsPromptlyWhenCancelledEvenWithAReporter(t *testing.T) {
 	}
 }
 
-// acceptedPair vérifie deux candidats indépendants et accepte leurs propositions complètes.
+// acceptedPair vérifie deux torrents indépendants et accepte leurs propositions complètes.
 func acceptedPair(fixture *applyFixture) (store.Candidate, store.Candidate) {
 	fixture.t.Helper()
 	first := fixture.addCandidate("Movie.A", "", movieOnly())
