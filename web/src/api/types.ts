@@ -273,6 +273,15 @@ export interface ApiErrorBody {
 
 type JobState = 'running' | 'done' | 'failed'
 
+export interface JobProgress {
+  done: number
+  total: number
+  processed: number
+  skipped: number
+  failed: number
+  current: string
+}
+
 export interface Job {
   id: number
   action: string
@@ -281,6 +290,7 @@ export interface Job {
   finished_at?: string
   result?: unknown
   error?: ApiErrorBody
+  progress?: JobProgress
 }
 
 export interface ProposalFilters {

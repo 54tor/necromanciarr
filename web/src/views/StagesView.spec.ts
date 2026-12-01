@@ -290,4 +290,41 @@ describe('StagesView', () => {
     expect(wrapper.get('[data-row-key="1"]').text()).toContain('Étape')
     expect(wrapper.get('[data-testid="job-state"]').text()).not.toMatch(/\brun\b/)
   })
+
+  it('StagesView_showsTheProgressOfTheRunningJobAndFollowsTheNextPoll', async () => {
+    let done = 10
+    installFakeApi({
+      'GET /api/jobs': () => [
+        job({
+          progress: { done, total: 40, processed: done, skipped: 0, failed: 0, current: 'a.mkv' },
+        }),
+      ],
+    })
+    const wrapper = mount(StagesView)
+    await flushPromises()
+    const valueNow = () => wrapper.find('[role="progressbar"]').attributes('aria-valuenow')
+    expect(valueNow()).toBe('10')
+
+    done = 30
+    await vi.advanceTimersByTimeAsync(2000)
+    await flushPromises()
+
+    expect(valueNow()).toBe('30')
+  })
+
+  it('StagesView_showsNoProgressBarForAFinishedJob', async () => {
+    installFakeApi({
+      'GET /api/jobs': () => [
+        job({
+          state: 'done',
+          finished_at: '2026-01-01T10:01:00Z',
+          progress: { done: 40, total: 40, processed: 40, skipped: 0, failed: 0, current: '' },
+        }),
+      ],
+    })
+    const wrapper = mount(StagesView)
+    await flushPromises()
+
+    expect(wrapper.find('[role="progressbar"]').exists()).toBe(false)
+  })
 })

@@ -5,6 +5,7 @@ import { api } from '@/api/endpoints'
 import type { Job, StageName } from '@/api/types'
 import DataTable from '@/components/DataTable.vue'
 import PageToolbar from '@/components/PageToolbar.vue'
+import StageProgress from '@/components/StageProgress.vue'
 import StatusPill from '@/components/StatusPill.vue'
 import { Button } from '@/components/ui/button'
 import {
@@ -133,6 +134,7 @@ onMounted(refresh)
       </template>
       <template v-else>{{ t('stages.idle') }}</template>
     </p>
+    <StageProgress v-if="runningJob" :progress="runningJob.progress" />
     <p
       v-if="unreachable"
       role="alert"

@@ -283,6 +283,13 @@
     "noResult": "This job has no stage result.",
     "reasons": "Reasons",
     "warnings": "Warnings",
+    "progress": {
+      "label": "Stage progress",
+      "percent": "{percent}%",
+      "processed": "{count} processed | {count} processed",
+      "skipped": "{count} skipped | {count} skipped",
+      "failed": "{count} failure | {count} failures"
+    },
     "jobNumber": "#{id}",
     "names": {
       "scan": "Scan",

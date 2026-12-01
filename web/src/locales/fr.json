@@ -283,6 +283,13 @@
     "noResult": "Ce job n’a pas de résultat d’étape.",
     "reasons": "Motifs",
     "warnings": "Avertissements",
+    "progress": {
+      "label": "Progression de l’étape",
+      "percent": "{percent} %",
+      "processed": "{count} traité | {count} traités",
+      "skipped": "{count} ignoré | {count} ignorés",
+      "failed": "{count} échec | {count} échecs"
+    },
     "jobNumber": "n° {id}",
     "names": {
       "scan": "Scan",
