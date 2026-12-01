@@ -72,8 +72,8 @@ func runSeed(ctx context.Context, deps Deps) (Result, error) {
 	if err := work.checkGroups(); err != nil {
 		return result, err
 	}
-	run := seedRun{deps: deps, result: &result, discovered: &[]string{}}
 	proposalCount := len(work.proposals)
+	run := seedRun{deps: deps, result: &result, discovered: &[]string{}, proposalCount: proposalCount}
 	for proposalIndex, proposal := range work.proposals {
 		if err := ctx.Err(); err != nil {
 			return result, err
@@ -89,6 +89,7 @@ func runSeed(ctx context.Context, deps Deps) (Result, error) {
 			result.count(reason, 1)
 			continue
 		}
+		run.proposalIndex = proposalIndex
 		if err := run.seedProposal(ctx, proposal, candidate, progress.LinkRoot); err != nil {
 			return result, run.redact(err)
 		}
@@ -103,6 +104,8 @@ type seedRun struct {
 	deps       Deps
 	result     *Result
 	discovered *[]string
+	// proposalIndex et proposalCount situent la proposition en cours dans la progression publiée.
+	proposalIndex, proposalCount int
 }
 
 // redact masque, dans l'erreur qui arrête l'étape, les passkeys découvertes pendant l'étape, sous toutes les formes de
@@ -492,6 +495,7 @@ func (run seedRun) guarded(ctx context.Context, proposalID int64, infohash, link
 	if timeout <= 0 {
 		timeout = defaultSeedRecheckTimeout
 	}
+	reportProgress(ctx, run.result, run.proposalIndex, run.proposalCount, shortInfohash(infohash)+" — recheck")
 	guard, err := run.deps.Client.RecheckAndGuard(ctx, infohash, timeout)
 	if err != nil {
 		return refusal(ReasonRecheckFailed)

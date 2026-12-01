@@ -101,7 +101,7 @@ func TestLinkReportsOneSnapshotPerProposal(t *testing.T) {
 	}
 }
 
-func TestSeedReportsOneSnapshotPerProposal(t *testing.T) {
+func TestSeedReportsEachProposalAndItsRecheck(t *testing.T) {
 	fixture := newApplyFixture(t)
 	first, second := acceptedPair(fixture)
 	fixture.mustRunStage(StageLink)
@@ -116,7 +116,9 @@ func TestSeedReportsOneSnapshotPerProposal(t *testing.T) {
 
 	valeurAttendue := []progress.Snapshot{
 		{Done: 0, Total: 2, Current: first.Infohash[:12]},
+		{Done: 0, Total: 2, Current: first.Infohash[:12] + " — recheck"},
 		{Done: 1, Total: 2, Processed: 1, Current: second.Infohash[:12]},
+		{Done: 1, Total: 2, Processed: 1, Current: second.Infohash[:12] + " — recheck"},
 		{Done: 2, Total: 2, Processed: 2},
 	}
 	if !slices.Equal(snapshots, valeurAttendue) {
