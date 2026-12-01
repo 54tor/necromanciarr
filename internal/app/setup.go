@@ -52,10 +52,11 @@ func checkCandidate(ctx context.Context, candidate SetupCandidate, deps doctor.D
 	case candidateKindTorznab:
 		indexer, _ := config.NewTorznabCandidate(candidate.Name, candidate.URL, candidate.APIKey)
 		return doctor.CheckTorznabIndexer(ctx, indexer, deps)
-	default:
+	case candidateKindQbittorrent:
 		client := config.TorrentClient{Type: candidateKindQbittorrent, BaseURL: candidate.URL, User: candidate.Username, Password: candidate.Password}
 		return doctor.CheckTorrentClient(ctx, client, deps)
 	}
+	return doctor.Result{Status: doctor.Fail, Code: doctor.CodeConfigInvalid}
 }
 
 func (svc *service) renderCandidateResult(outcome doctor.Result, candidate SetupCandidate) SetupTestResult {
