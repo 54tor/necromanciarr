@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"necromanciarr/internal/arr"
 	"necromanciarr/internal/config"
 	"necromanciarr/internal/fsys"
 	"necromanciarr/internal/fsys/fsystest"
@@ -57,25 +56,6 @@ func TestScan_remoteOutageSkipsThatRootAndScansTheOthers(t *testing.T) {
 	}
 }
 
-// Radarr voit la bibliothèque distante sous /movies ; la règle de chemins la ramène à sftp://seedbox/srv/media, la forme
-// enregistrée par Scan : le fichier distant reçoit ses identifiants.
-func TestScan_remoteLibraryFilesGetTheirArrIDsThroughThePathMapping(t *testing.T) {
-	deps, mediaStore, volume, _ := newRemoteScanDeps(t)
-	writeScanFile(t, volume.LocalPath(remoteLibraryPath+"/Film (1999)/film.mkv"))
-	deps.Mapper = linker.NewMapper([]config.PathRule{{From: "sftp://" + remoteVolumeName + remoteLibraryPath, To: "/movies"}})
-	deps.ArrSources = []ItemsSource{fakeArr{items: []arr.Item{{Path: "/movies/Film (1999)/film.mkv", TMDBID: 603}}}}
-
-	result, err := Run(context.Background(), StageScan, deps)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	stored := mediaFilesByPath(t, mediaStore)["sftp://"+remoteVolumeName+remoteLibraryPath+"/Film (1999)/film.mkv"]
-	if result.UnidentifiedFiles != 0 || stored.TMDBID != 603 {
-		t.Fatalf("valeurObtenue %+v and TMDB %d, valeurAttendue the remote file identified as 603", result, stored.TMDBID)
-	}
-}
-
 // Une coupure après deux inventaires ne doit rien effacer : lignes et identifiants restent.
 func TestScan_remoteOutageKeepsTheExistingRemoteRows(t *testing.T) {
 	deps, mediaStore, volume, _ := newRemoteScanDeps(t)
@@ -83,12 +63,12 @@ func TestScan_remoteOutageKeepsTheExistingRemoteRows(t *testing.T) {
 	writeScanFile(t, volume.LocalPath(remoteLibraryPath+"/Film (1999)/film.mkv"))
 	writeScanFile(t, volume.LocalPath(remoteLibraryPath+"/Other (2001)/other.mkv"))
 	deps.Mapper = linker.NewMapper([]config.PathRule{{From: "sftp://" + remoteVolumeName + remoteLibraryPath, To: "/movies"}})
-	deps.ArrSources = []ItemsSource{fakeArr{items: []arr.Item{{Path: "/movies/Film (1999)/film.mkv", TMDBID: 603}}}}
 	for range 2 {
 		if _, err := Run(context.Background(), StageScan, deps); err != nil {
 			t.Fatal(err)
 		}
 	}
+	identifyFile(t, mediaStore, remoteFile, 603)
 	rowsBefore := mediaFilesByPath(t, mediaStore)
 
 	volume.Unavailable.Store(true)

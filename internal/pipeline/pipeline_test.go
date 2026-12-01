@@ -53,69 +53,6 @@ func mediaFilesByPath(t *testing.T, mediaStore *store.Store) map[string]store.Me
 	return byPath
 }
 
-func TestScanStage_joinsArrItemsAndReportsUnidentifiedFiles(t *testing.T) {
-	mediaStore := openTestStore(t)
-	root := t.TempDir()
-	moviePath := writeMediaFile(t, root, "movies/Film.mkv", 10)
-	episodePath := writeMediaFile(t, root, "tv/Show/S01E01.mkv", 20)
-	writeMediaFile(t, root, "other/Unknown.mkv", 30)
-	radarr := fakeArr{items: []arr.Item{{Path: moviePath, TMDBID: 603}}}
-	sonarr := fakeArr{items: []arr.Item{{Path: episodePath, TVDBID: 81189}}}
-
-	gotResult, err := Run(context.Background(), StageScan, scanDeps(mediaStore, root, radarr, sonarr))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	byPath := mediaFilesByPath(t, mediaStore)
-	if byPath[moviePath].TMDBID != 603 || byPath[episodePath].TVDBID != 81189 {
-		t.Fatalf("gotValue ids %+v", byPath)
-	}
-	expectedSamples := []string{"Unknown.mkv"}
-	if gotResult.UnidentifiedFiles != 1 || !slices.Equal(gotResult.UnidentifiedSamples, expectedSamples) || gotResult.Processed != 3 {
-		t.Fatalf("gotValue %+v, expectedValue 1 unidentified %v among 3", gotResult, expectedSamples)
-	}
-}
-
-func TestScan_recordsMediaMetadata(t *testing.T) {
-	mediaStore := openTestStore(t)
-	root := t.TempDir()
-	episodePath := writeMediaFile(t, root, "tv/Show/S02E03.mkv", 20)
-	moviePath := writeMediaFile(t, root, "movies/Film.mkv", 10)
-	idsOnlyPath := writeMediaFile(t, root, "movies/Bare.mkv", 11)
-	expectedEpisode := arr.Item{Path: episodePath, TVDBID: 81189, IMDBID: "tt0903747", Title: "Show", Year: 2008, Season: 2, Episode: 3}
-	source := fakeArr{items: []arr.Item{
-		expectedEpisode,
-		{Path: moviePath, TMDBID: 603, IMDBID: "tt0133093", Title: "Film", Year: 1999},
-		{Path: idsOnlyPath, TMDBID: 5},
-	}}
-	ctx := context.Background()
-
-	if _, err := Run(ctx, StageScan, scanDeps(mediaStore, root, source)); err != nil {
-		t.Fatal(err)
-	}
-	byPath := mediaFilesByPath(t, mediaStore)
-	gotEpisode := byPath[episodePath]
-	if gotEpisode.Title != "Show" || gotEpisode.Year != 2008 || gotEpisode.Season != 2 || gotEpisode.Episode != 3 || gotEpisode.IMDBID != "tt0903747" || gotEpisode.TVDBID != 81189 {
-		t.Fatalf("expectedValue %+v, gotValue %+v", expectedEpisode, gotEpisode)
-	}
-	if byPath[moviePath].Title != "Film" || byPath[moviePath].Year != 1999 || byPath[idsOnlyPath].TMDBID != 5 || byPath[idsOnlyPath].Title != "" {
-		t.Fatalf("gotValue %+v", byPath)
-	}
-
-	renamed := arr.Item{Path: episodePath, TVDBID: 81189, IMDBID: "tt0903747", Title: "Renamed Show", Year: 2008, Season: 2, Episode: 3}
-	rescanResult, err := Run(ctx, StageScan, scanDeps(mediaStore, root, fakeArr{items: []arr.Item{renamed}}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := mediaFilesByPath(t, mediaStore)[episodePath].Title; got != "Renamed Show" {
-		t.Fatalf("expectedValue the renamed title, gotValue %q", got)
-	}
-	if rescanResult.Reasons[ReasonChangedFileInvalidated] != 0 {
-		t.Fatalf("gotValue %+v, expectedValue no invalidation for a metadata change", rescanResult.Reasons)
-	}
-}
-
 func TestScan_unchangedMetadataIsNotRewritten(t *testing.T) {
 	root := t.TempDir()
 	moviePath := writeMediaFile(t, root, "movies/Film.mkv", 10)
@@ -144,23 +81,6 @@ type countingMetadataStore struct {
 func (counting *countingMetadataStore) SetMediaFileMetadata(ctx context.Context, mediaFileID int64, metadata store.MediaMetadata) error {
 	counting.writes++
 	return counting.Store.SetMediaFileMetadata(ctx, mediaFileID, metadata)
-}
-
-func TestScanStage_translatesArrPathsWithTheMapper(t *testing.T) {
-	mediaStore := openTestStore(t)
-	root := t.TempDir()
-	moviePath := writeMediaFile(t, root, "movies/Film.mkv", 10)
-	radarr := fakeArr{items: []arr.Item{{Path: "/data/media/movies/Film.mkv", TMDBID: 603}}}
-	deps := scanDeps(mediaStore, root, radarr)
-	deps.Mapper = prefixMapper{localPrefix: filepath.ToSlash(root), clientPrefix: "/data/media"}
-
-	if _, err := Run(context.Background(), StageScan, deps); err != nil {
-		t.Fatal(err)
-	}
-
-	if gotValue := mediaFilesByPath(t, mediaStore)[moviePath].TMDBID; gotValue != 603 {
-		t.Fatalf("gotValue tmdb %d, expectedValue 603", gotValue)
-	}
 }
 
 func TestScanStage_removesVanishedFilesAndInvalidatesTheirCandidates(t *testing.T) {
@@ -535,43 +455,6 @@ func TestMatchStage_rerunAfterAStopCompletesWithoutResettingVerifiedCandidates(t
 	gotState := candidatesByHash(t, mediaStore)[hashA].State
 	if stoppedResult.Reasons[ReasonUpdateDeferred] != 1 || idempotentResult.CandidatesUnchanged != 1 || gotState != store.CandidateVerified {
 		t.Fatalf("gotValue stopped %+v rerun %+v state %s", stoppedResult, idempotentResult, gotState)
-	}
-}
-
-func TestScanStage_keepsIDsWhenArrPathsMatchNothing(t *testing.T) {
-	ctx := context.Background()
-	mediaStore := openTestStore(t)
-	root := t.TempDir()
-	moviePath := writeMediaFile(t, root, "movies/Film.mkv", 10)
-	if _, err := Run(ctx, StageScan, scanDeps(mediaStore, root, fakeArr{items: []arr.Item{{Path: moviePath, TMDBID: 603}}})); err != nil {
-		t.Fatal(err)
-	}
-	misconfigured := fakeArr{items: []arr.Item{{Path: "/unmapped/movies/Film.mkv", TMDBID: 603}}}
-
-	gotResult, err := Run(ctx, StageScan, scanDeps(mediaStore, root, misconfigured))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if gotValue := mediaFilesByPath(t, mediaStore)[moviePath].TMDBID; gotValue != 603 || gotResult.Reasons[ReasonArrPathsMatchedNothing] != 1 {
-		t.Fatalf("gotValue tmdb %d result %+v, expectedValue ids kept and the reason counted", gotValue, gotResult)
-	}
-}
-
-func TestScanStage_countsConflictingIDsAndKeepsTheFirst(t *testing.T) {
-	mediaStore := openTestStore(t)
-	root := t.TempDir()
-	moviePath := writeMediaFile(t, root, "movies/Film.mkv", 10)
-	first := fakeArr{items: []arr.Item{{Path: moviePath, TMDBID: 603}}}
-	second := fakeArr{items: []arr.Item{{Path: moviePath, TMDBID: 604}}}
-
-	gotResult, err := Run(context.Background(), StageScan, scanDeps(mediaStore, root, first, second))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if gotValue := mediaFilesByPath(t, mediaStore)[moviePath].TMDBID; gotValue != 603 || gotResult.Reasons[ReasonConflictingIDs] != 1 {
-		t.Fatalf("gotValue tmdb %d result %+v", gotValue, gotResult)
 	}
 }
 

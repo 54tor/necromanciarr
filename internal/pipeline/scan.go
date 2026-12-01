@@ -8,25 +8,18 @@ import (
 	"path/filepath"
 	"strings"
 
-	"necromanciarr/internal/arr"
 	"necromanciarr/internal/fsys"
+	"necromanciarr/internal/medianame"
 	"necromanciarr/internal/progress"
 	"necromanciarr/internal/store"
 )
 
 // Raisons comptées par l'étape Scan.
 const (
-	ReasonNoExternalID           = "no_external_id"
 	ReasonMissingFileRemoved     = "missing_file_removed"
 	ReasonChangedFileInvalidated = "changed_file_invalidated"
 	ReasonEmptyRootNotPruned     = "empty_root_not_pruned"
-	ReasonArrPathOutsideLibrary  = "arr_path_outside_library"
-	ReasonArrPathsMatchedNothing = "arr_paths_matched_nothing"
-	ReasonConflictingIDs         = "conflicting_ids"
 )
-
-// maxUnidentifiedSamples borne la liste des noms de fichiers sans identifiant renvoyée dans le Result.
-const maxUnidentifiedSamples = 10
 
 type externalIDs struct {
 	tmdbID, tvdbID int
@@ -62,11 +55,7 @@ func runScan(ctx context.Context, deps Deps) (Result, error) {
 	if err != nil {
 		return result, err
 	}
-	idsByPath, keepKnownIDs, err := collectArrIDs(ctx, deps, &result, current)
-	if err != nil {
-		return result, err
-	}
-	return result, joinExternalIDs(ctx, deps, &result, current, idsByPath, keepKnownIDs)
+	return result, fillMetadataFromNames(ctx, deps, &result, current)
 }
 
 // refreshInventory invalide tout candidat d'un fichier changé depuis le dernier inventaire, retire les fichiers
@@ -182,107 +171,21 @@ func isCertainlyAbsent(registry *fsys.Registry, storedPath string) bool {
 	return errors.Is(err, fs.ErrNotExist)
 }
 
-// collectArrIDs indexe les identifiants des instances par chemin, traduit de la vue de l'instance vers la nôtre ; deux
-// instances en désaccord gardent la première valeur vue (raison conflicting_ids). keepKnownIDs est vrai si une instance
-// a renvoyé des fichiers sans qu'aucun chemin ne corresponde à la bibliothèque alors que des fichiers avaient déjà des
-// identifiants : règle de chemins fausse ou montage absent, les effacer serait une perte.
-func collectArrIDs(ctx context.Context, deps Deps, result *Result, files []store.MediaFile) (idsByPath map[string]store.MediaMetadata, keepKnownIDs bool, err error) {
-	libraryPaths := map[string]bool{}
-	anyIdentified := false
-	for _, file := range files {
-		libraryPaths[normalizePath(file.Path)] = true
-		anyIdentified = anyIdentified || file.TMDBID != 0 || file.TVDBID != 0
-	}
-	idsByPath = map[string]store.MediaMetadata{}
-	for sourceIndex, source := range deps.ArrSources {
-		reportProgress(ctx, result, sourceIndex, len(deps.ArrSources), fmt.Sprintf("source %d", sourceIndex+1))
-		items, err := source.Items(ctx)
-		if err != nil {
-			return nil, false, fmt.Errorf("arr source %d: %w", sourceIndex, err)
-		}
-		matchedItems := 0
-		for _, item := range items {
-			localPath := normalizePath(deps.localPath(item.Path))
-			if libraryPaths[localPath] {
-				matchedItems++
-			}
-			mergeMetadata(result, idsByPath, localPath, item)
-		}
-		if len(items) > 0 && matchedItems == 0 && anyIdentified {
-			result.count(ReasonArrPathsMatchedNothing, 1)
-			keepKnownIDs = true
-		}
-	}
-	return idsByPath, keepKnownIDs, nil
-}
-
-// mergeMetadata garde, champ par champ, la première valeur non vide vue pour le chemin.
-func mergeMetadata(result *Result, metadataByPath map[string]store.MediaMetadata, localPath string, item arr.Item) {
-	known := metadataByPath[localPath]
-	merged := known
-	if known.TMDBID == 0 {
-		merged.TMDBID = item.TMDBID
-	}
-	if known.TVDBID == 0 {
-		merged.TVDBID = item.TVDBID
-	}
-	if known.IMDBID == "" {
-		merged.IMDBID = item.IMDBID
-	}
-	if known.Title == "" {
-		merged.Title, merged.Year = item.Title, item.Year
-	}
-	if known.Season == 0 && known.Episode == 0 {
-		merged.Season, merged.Episode = item.Season, item.Episode
-	}
-	tmdbConflict := known.TMDBID != 0 && item.TMDBID != 0 && known.TMDBID != item.TMDBID
-	tvdbConflict := known.TVDBID != 0 && item.TVDBID != 0 && known.TVDBID != item.TVDBID
-	if tmdbConflict || tvdbConflict {
-		result.count(ReasonConflictingIDs, 1)
-	}
-	metadataByPath[localPath] = merged
-}
-
-// localPath traduit un chemin externe ; sans règle applicable, le service voit le même chemin que nous.
-func (deps Deps) localPath(externalPath string) string {
-	if deps.Mapper == nil {
-		return externalPath
-	}
-	translated, err := deps.Mapper.Reverse(externalPath)
-	if err != nil {
-		return externalPath
-	}
-	return translated
-}
-
-func normalizePath(original string) string {
-	return filepath.Clean(filepath.FromSlash(original))
-}
-
-// joinExternalIDs reporte les identifiants sur les fichiers ; sans instance configurée, ou si keepKnownIDs, un
-// fichier absent des instances garde ses identifiants.
-func joinExternalIDs(ctx context.Context, deps Deps, result *Result, files []store.MediaFile, idsByPath map[string]store.MediaMetadata, keepKnownIDs bool) error {
-	matchedPaths := 0
+// fillMetadataFromNames remplit titre, année, saison et épisode depuis le nom du fichier ; les identifiants connus sont conservés.
+func fillMetadataFromNames(ctx context.Context, deps Deps, result *Result, files []store.MediaFile) error {
 	for fileIndex, file := range files {
 		reportProgress(ctx, result, fileIndex, len(files), filepath.Base(file.Path))
-		metadata, found := idsByPath[normalizePath(file.Path)]
-		if found {
-			matchedPaths++
-		}
-		mayClear := len(deps.ArrSources) > 0 && !keepKnownIDs
-		if (found || mayClear) && metadata != metadataOf(file) {
+		parsed := medianame.Parse(file.Path)
+		metadata := metadataOf(file)
+		metadata.Title, metadata.Year, metadata.Season, metadata.Episode = parsed.Title, parsed.Year, parsed.Season, parsed.Episode
+		if metadata != metadataOf(file) {
 			if err := deps.Store.SetMediaFileMetadata(ctx, file.ID, metadata); err != nil {
 				return err
 			}
-			file.TMDBID, file.TVDBID = metadata.TMDBID, metadata.TVDBID
 		}
 		result.Processed++
-		if file.TMDBID == 0 && file.TVDBID == 0 {
-			recordUnidentified(result, file)
-		}
 	}
 	reportProgress(ctx, result, len(files), len(files), "")
-	result.count(ReasonArrPathOutsideLibrary, len(idsByPath)-matchedPaths)
 	return nil
 }
 
@@ -290,14 +193,5 @@ func metadataOf(file store.MediaFile) store.MediaMetadata {
 	return store.MediaMetadata{
 		TMDBID: file.TMDBID, TVDBID: file.TVDBID, IMDBID: file.IMDBID, Title: file.Title,
 		Year: file.Year, Season: file.Season, Episode: file.Episode,
-	}
-}
-
-func recordUnidentified(result *Result, file store.MediaFile) {
-	result.UnidentifiedFiles++
-	result.Skipped++
-	result.count(ReasonNoExternalID, 1)
-	if len(result.UnidentifiedSamples) < maxUnidentifiedSamples {
-		result.UnidentifiedSamples = append(result.UnidentifiedSamples, filepath.Base(file.Path))
 	}
 }

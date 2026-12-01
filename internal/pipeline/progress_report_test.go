@@ -6,7 +6,6 @@ import (
 	"slices"
 	"testing"
 
-	"necromanciarr/internal/arr"
 	"necromanciarr/internal/libraryprovider"
 	"necromanciarr/internal/progress"
 )
@@ -20,12 +19,11 @@ func contextWithRecorder(snapshots *[]progress.Snapshot) context.Context {
 func TestScanReportsOneSnapshotPerFileWithTheTotal(t *testing.T) {
 	mediaStore := openTestStore(t)
 	root := t.TempDir()
-	moviePath := writeMediaFile(t, root, "movies/Film.mkv", 10)
+	writeMediaFile(t, root, "movies/Film.mkv", 10)
 	writeMediaFile(t, root, "other/Unknown.mkv", 30)
-	radarr := fakeArr{items: []arr.Item{{Path: moviePath, TMDBID: 603}}}
 	var snapshots []progress.Snapshot
 
-	result, err := Run(contextWithRecorder(&snapshots), StageScan, scanDeps(mediaStore, root, radarr))
+	result, err := Run(contextWithRecorder(&snapshots), StageScan, scanDeps(mediaStore, root))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,10 +34,9 @@ func TestScanReportsOneSnapshotPerFileWithTheTotal(t *testing.T) {
 		{Done: 2, Total: 0, Current: "Unknown.mkv"},
 		{Done: 0, Total: 2, Current: "Film.mkv"},
 		{Done: 1, Total: 2, Current: "Unknown.mkv"},
-		{Done: 0, Total: 1, Current: "source 1"},
 		{Done: 0, Total: 2, Current: "Film.mkv"},
 		{Done: 1, Total: 2, Processed: 1, Current: "Unknown.mkv"},
-		{Done: 2, Total: 2, Processed: 2, Skipped: 1},
+		{Done: 2, Total: 2, Processed: 2},
 	}
 	if !slices.Equal(snapshots, valeurAttendue) {
 		t.Fatalf("valeurObtenue %+v, valeurAttendue %+v", snapshots, valeurAttendue)

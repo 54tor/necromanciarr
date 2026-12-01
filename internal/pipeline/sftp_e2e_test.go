@@ -14,7 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"necromanciarr/internal/arr"
 	"necromanciarr/internal/config"
 	"necromanciarr/internal/dedupe"
 	"necromanciarr/internal/doctor"
@@ -371,17 +370,16 @@ func (world *sftpWorld) runEveryPhase(t *testing.T) {
 
 func (world *sftpWorld) scan(t *testing.T) (Result, error) {
 	t.Helper()
-	var items []arr.Item
-	for _, name := range []string{"hard.mkv", "soft.mkv", "annex.mkv"} {
-		items = append(items, arr.Item{Path: arrLibraryDir + "/" + name, TMDBID: 603})
-	}
 	deps := world.stageDeps()
-	deps.ScanRoot, deps.ArrSources = LibraryScanner(world.store, world.registry), []ItemsSource{fakeArr{items: items}}
+	deps.ScanRoot = LibraryScanner(world.store, world.registry)
 	result, err := Run(t.Context(), StageScan, deps)
-	if err == nil && result.UnidentifiedFiles != sftpLibraryFileCount-len(items) {
-		err = fmt.Errorf("expectedValue the remote files identified through the arr path mapping, gotValue %+v", result)
+	if err != nil {
+		return result, err
 	}
-	return result, err
+	for _, name := range []string{"hard.mkv", "soft.mkv", "annex.mkv"} {
+		identifyFile(t, world.store, sftpStored(sftpLibraryDir+"/"+name), 603)
+	}
+	return result, nil
 }
 
 func (world *sftpWorld) match(t *testing.T) (Result, error) {

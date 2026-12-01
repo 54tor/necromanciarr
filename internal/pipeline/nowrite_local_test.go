@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"necromanciarr/internal/arr"
 	"necromanciarr/internal/config"
 	"necromanciarr/internal/dedupe"
 	"necromanciarr/internal/doctor"
@@ -222,15 +221,15 @@ func (world *noWriteWorld) runStage(t *testing.T, stage Stage, deps Deps) Result
 
 func (world *noWriteWorld) scan(t *testing.T) Result {
 	t.Helper()
-	var items []arr.Item
-	for _, name := range []string{"hard.mkv", "soft.mkv", "annex.mkv"} {
-		items = append(items, arr.Item{Path: world.libraryPath(name), TMDBID: 603})
-	}
 	deps := Deps{
 		Store: world.store, ScanRoot: LibraryScanner(world.store, world.registry), LibraryRoots: []string{world.root},
-		ArrSources: []ItemsSource{fakeArr{items: items}}, Registry: world.registry, Now: func() time.Time { return fixedNow },
+		Registry: world.registry, Now: func() time.Time { return fixedNow },
 	}
-	return world.runStage(t, StageScan, deps)
+	result := world.runStage(t, StageScan, deps)
+	for _, name := range []string{"hard.mkv", "soft.mkv", "annex.mkv"} {
+		identifyFile(t, world.store, world.libraryPath(name), 603)
+	}
+	return result
 }
 
 func (world *noWriteWorld) match(t *testing.T) Result {
