@@ -36,7 +36,7 @@ Le `.env` est lu dans le dossier de configuration, à défaut dans le dossier co
 
 `serve` refuse de démarrer si une base existe alors que `NECROMANCIARR_SECRET_KEY` manque (une clé neuve rendrait les secrets scellés illisibles : restaurer la clé d'origine), et si le dossier n'est pas inscriptible (le rendre modifiable ou définir les deux variables, `api-key` et `api-key --secret` en tirent les valeurs).
 
-L'interface ouvre ensuite l'assistant (onglet Assistant) tant que Radarr, Sonarr et les clients torrent sont tous vides : il teste Radarr, Sonarr et qBittorrent avant d'enregistrer, puis demande un redémarrage. Il passe par `POST /api/setup/test` ; le diagnostic propose de créer un dossier de liens absent par `POST /api/setup/fix/create_link_dir`.
+L'interface ouvre ensuite l'assistant (onglet Assistant) tant que Radarr, Sonarr et les clients torrent sont tous vides : il teste Radarr, Sonarr et qBittorrent avant d'enregistrer, puis recharge `serve` à l'enregistrement, sans redémarrage. Il passe par `POST /api/setup/test` ; le diagnostic propose de créer un dossier de liens absent par `POST /api/setup/fix/create_link_dir`.
 
 ### Compte
 

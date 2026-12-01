@@ -98,6 +98,8 @@ docker compose exec -T necromanciarr necromanciarr config set crossSeedApiKey --
 docker compose restart necromanciarr
 ```
 
+Ces écritures passent par la CLI : elles ne rechargent pas un `serve` déjà lancé, d'où le `restart`. Enregistrées depuis la page Configuration, elles se rechargent sans relancer le conteneur.
+
 `cross-seed-key.json` contient la chaîne JSON `"dummy-api-key"`. `NECROMANCIARR_SECRET_KEY` (qui scelle `libraryApi`, `libraryToken` et `crossSeedApiKey`) va dans `/data/.env` ; le jeton du fournisseur se saisit dans le réglage `libraryToken` (`LIBRARY_PROVIDER_TOKEN` reste possible). Le port n'est publié que sur la boucle locale de l'hôte : l'accès distant passe par un mandataire inverse (voir [Derrière un proxy HTTPS](#derrière-un-proxy-https)) ou un tunnel.
 
 ## Derrière un proxy HTTPS
