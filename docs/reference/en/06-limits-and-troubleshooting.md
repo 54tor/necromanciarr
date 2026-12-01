@@ -203,7 +203,7 @@ Each result carries a stable `code` in snake_case, identical in French and Engli
 | `no_external_id` | Scan | file absent from Radarr/Sonarr or path badly translated: check `radarr`, `sonarr`, `pathMappings` |
 | `arr_paths_matched_nothing` | Scan | no path of the instance matches: wrong rule, Windows case |
 | `empty_root_not_pruned` | Scan | all the files of a root are missing: detached mount? |
-| `search_failed`, `update_deferred_incomplete_run` | Match | search failed: rerun `match` |
+| `search_failed` | Match | search failed: rerun `match` |
 | `changed_file_stale`, `stale_candidate` | Match, Verify | file modified: rerun `scan`, `match`, `verify` |
 | `media_hash_failed` | Verify | a present media file does not have the torrent's bytes (re-encoded, corrupted, other release): no link |
 | `read_budget_exceeded` | Verify | tie-breaking of same-size copies stopped at `tieBreakReadBytes`: the copies stay in conflict; delete the duplicates or raise the value |
@@ -311,6 +311,7 @@ Reason why remote commands are disabled on an `sftp` volume, in the volume capab
 | `refused` | read the message: conflict to `choose`, partial pack without `--allow-partial-pack`, `the proposal must be accepted first` for dedupe and repair, wrong kind, outside roots, read-only client |
 | `not_configured` | missing component: `libraryApi`, `torrentClients` or `dedupe.torrentRoots` |
 | `stage_running` | another stage or action is running; wait, or 2 minutes after the process dies |
+| `job_not_running` | `POST /api/jobs/{id}/cancel` on a job that already finished: nothing to stop |
 | `pipeline: run lock lost` | the lock was taken over: rerun the stage |
 | `inspection_busy` | a link inspection is running: retry |
 | `confirmation_required` | `proposals force` without `--yes`, or `force` without `{"confirm": true}` |

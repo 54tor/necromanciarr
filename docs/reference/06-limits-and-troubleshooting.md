@@ -203,7 +203,7 @@ Chaque résultat porte un `code` stable en snake_case, identique en français et
 | `no_external_id` | Scan | fichier absent de Radarr/Sonarr ou chemin mal traduit : vérifier `radarr`, `sonarr`, `pathMappings` |
 | `arr_paths_matched_nothing` | Scan | aucun chemin de l'instance ne correspond : règle fausse, casse Windows |
 | `empty_root_not_pruned` | Scan | tous les fichiers d'une racine manquent : montage décroché ? |
-| `search_failed`, `update_deferred_incomplete_run` | Match | recherche en échec : relancer `match` |
+| `search_failed` | Match | recherche en échec : relancer `match` |
 | `changed_file_stale`, `stale_candidate` | Match, Verify | fichier modifié : relancer `scan`, `match`, `verify` |
 | `media_hash_failed` | Verify | un média présent n'a pas les octets du torrent (ré-encodé, corrompu, autre release) : aucun lien |
 | `read_budget_exceeded` | Verify | départage des copies de même taille arrêté à `tieBreakReadBytes` : les copies restent en litige ; supprimer les doublons ou relever la valeur |
@@ -311,6 +311,7 @@ Raison de coupure des commandes distantes d'un volume `sftp`, dans les capacité
 | `refused` | lire le message : litige à `choose`, pack partiel sans `--allow-partial-pack`, `the proposal must be accepted first` pour dedupe et repair, nature incorrecte, hors racines, client en lecture seule |
 | `not_configured` | composant absent : `libraryApi`, `torrentClients` ou `dedupe.torrentRoots` |
 | `stage_running` | une autre étape ou action tourne ; attendre, ou 2 minutes après la mort du processus |
+| `job_not_running` | `POST /api/jobs/{id}/cancel` sur un job déjà terminé : rien à arrêter |
 | `pipeline: run lock lost` | le verrou a été repris : relancer l'étape |
 | `inspection_busy` | un examen des liens est en cours : réessayer |
 | `confirmation_required` | `proposals force` sans `--yes`, ou `force` sans `{"confirm": true}` |
