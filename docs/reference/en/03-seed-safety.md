@@ -120,7 +120,7 @@ The provider's `.torrent` has no announce, and the kept copy of an indexer `.tor
 | Complete indexer `.torrent` | `torrent_sealed`, sealed | until the decision, or as soon as a `trackers` entry covers the tracker (at startup and at every read) |
 | Injected `.torrent` | nowhere | the time of the add |
 
-After editing `trackers`, restart the service: a daemon started before the edit keeps the old section, while a command run with the new one already clears the sealed `.torrent` files the entry covers; the daemon would then see a transient `no_announce`. On reads, this clearing is best effort: a busy database postpones it (log line `sealed_clear_failed`) without depriving the operator of the proposals; at startup, a failure stops the opening.
+After editing `trackers` through the CLI, restart the service (a write from the interface already reloads it): a daemon started before the edit keeps the old section, while a command run with the new one already clears the sealed `.torrent` files the entry covers; the daemon would then see a transient `no_announce`. On reads, this clearing is best effort: a busy database postpones it (log line `sealed_clear_failed`) without depriving the operator of the proposals; at startup, a failure stops the opening.
 
 ## Passkey masking
 

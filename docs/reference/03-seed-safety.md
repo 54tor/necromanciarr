@@ -120,7 +120,7 @@ Le `.torrent` du fournisseur n'a pas d'annonce, et la copie conservée d'un `.to
 | `.torrent` d'indexeur complet | `torrent_sealed`, scellé | jusqu'à la décision, ou dès qu'une entrée `trackers` couvre le tracker (au démarrage et à chaque lecture) |
 | `.torrent` injecté | nulle part | le temps de l'ajout |
 
-Après avoir modifié `trackers`, redémarrer le service : un démon lancé avant la modification garde l'ancienne section, alors qu'une commande lancée avec la nouvelle efface déjà les `.torrent` scellés que l'entrée couvre ; le démon verrait alors un `no_announce` passager. À la lecture, cet effacement se fait au mieux : une base occupée le reporte (ligne de journal `sealed_clear_failed`) sans priver l'opérateur de ses propositions ; au démarrage, un échec arrête l'ouverture.
+Après avoir modifié `trackers` par la CLI, redémarrer le service (une écriture par l'interface le recharge déjà) : un démon lancé avant la modification garde l'ancienne section, alors qu'une commande lancée avec la nouvelle efface déjà les `.torrent` scellés que l'entrée couvre ; le démon verrait alors un `no_announce` passager. À la lecture, cet effacement se fait au mieux : une base occupée le reporte (ligne de journal `sealed_clear_failed`) sans priver l'opérateur de ses propositions ; au démarrage, un échec arrête l'ouverture.
 
 ## Masquage des passkeys
 
