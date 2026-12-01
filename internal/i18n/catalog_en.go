@@ -485,6 +485,8 @@ var english = map[Key]string{
 	KeyLogSealedClearFailed:                 "clearing the sealed .torrent files covered by trackers postponed: {error}",
 	KeyLogJobPanicked:                       "job {id} ({action}) panicked: {error}",
 	KeyLogServerListening:                   "listening on {url}",
+	KeyLogServerReloading:                   "configuration saved: reloading the server",
+	KeyLogServerReloadFailed:                "reload failed, the previous configuration stays active: {error}",
 	KeyLogNonLoopbackWarning:                "listening outside loopback, every api request needs the bearer token",
 	KeyLogHealthcheckFailed:                 "healthcheck: unavailable",
 	KeyLogAPIInternalError:                  "api error: {error}",

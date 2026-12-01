@@ -485,6 +485,8 @@ var french = map[Key]string{
 	KeyLogSealedClearFailed:                 "effacement des .torrent scellés couverts par trackers reporté : {error}",
 	KeyLogJobPanicked:                       "le job {id} ({action}) a paniqué : {error}",
 	KeyLogServerListening:                   "écoute sur {url}",
+	KeyLogServerReloading:                   "configuration enregistrée : rechargement du serveur",
+	KeyLogServerReloadFailed:                "rechargement en échec, l'ancienne configuration reste active : {error}",
 	KeyLogNonLoopbackWarning:                "écoute hors de la boucle locale : chaque requête de l'API exige le jeton bearer",
 	KeyLogHealthcheckFailed:                 "healthcheck : indisponible",
 	KeyLogAPIInternalError:                  "erreur de l'API : {error}",

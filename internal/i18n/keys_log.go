@@ -5,6 +5,8 @@ const (
 	KeyLogJobFailed          Key = "log.job_failed"
 	KeyLogJobPanicked        Key = "log.job_panicked"
 	KeyLogServerListening    Key = "log.server_listening"
+	KeyLogServerReloading    Key = "log.server_reloading"
+	KeyLogServerReloadFailed Key = "log.server_reload_failed"
 	KeyLogNonLoopbackWarning Key = "log.non_loopback_warning"
 	KeyLogHealthcheckFailed  Key = "log.healthcheck_failed"
 	KeyLogAPIInternalError   Key = "log.api_internal_error"
@@ -17,5 +19,5 @@ const (
 var logKeys = []Key{
 	KeyLogJobFailed, KeyLogJobPanicked, KeyLogServerListening, KeyLogNonLoopbackWarning,
 	KeyLogHealthcheckFailed, KeyLogAPIInternalError, KeyLogAPIUnauthorized, KeyLogAPIPanicked, KeyLogHTTPServerError,
-	KeyLogSealedClearFailed,
+	KeyLogSealedClearFailed, KeyLogServerReloading, KeyLogServerReloadFailed,
 }

@@ -30,7 +30,8 @@ var errNoHealthProbe = errors.New("serve: the opened store cannot answer the hea
 // listen ouvre l'écoute TCP de serve ; les tests le remplacent.
 var listen = func(address string) (net.Listener, error) { return net.Listen("tcp", address) }
 
-// runServe sert l'API et l'interface jusqu'au premier SIGINT ou SIGTERM (annulation de ctx), puis s'arrête proprement.
+// runServe sert l'API et l'interface jusqu'au premier SIGINT ou SIGTERM (annulation de ctx), puis s'arrête proprement ;
+// une écriture de la configuration stockée recharge le service dans le processus.
 func runServe(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	out := newPrinter(stdout, stderr, args)
 	if exitCode, failed := out.bootstrapSecrets(args); failed {
@@ -44,31 +45,7 @@ func runServe(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 	if err := config.ValidateServe(settings); err != nil {
 		return out.failure(err)
 	}
-	service, closer, err := openService(ctx, settings, storedConfigLoader(args))
-	if err != nil {
-		return out.failure(err)
-	}
-	defer func() { _ = closer.Close() }()
-	health, canPing := closer.(web.HealthChecker)
-	if !canPing {
-		return out.failure(errNoHealthProbe)
-	}
-	listener, err := listen(settings.ListenAddr)
-	if err != nil {
-		return out.failure(err)
-	}
-	web.LogLine(ctx, web.NewLogger(stdout), out.translator, slog.LevelInfo, web.LogCodeServerListening, i18n.KeyLogServerListening,
-		map[string]string{"url": "http://" + listener.Addr().String()}, out.secrets...)
-	errorLog := web.NewLogger(stderr)
-	if !config.IsLoopbackAddress(settings.ListenAddr) {
-		web.LogLine(ctx, errorLog, out.translator, slog.LevelWarn, web.LogCodeNonLoopbackWarning, i18n.KeyLogNonLoopbackWarning, nil)
-	}
-	handler := web.NewHandler(ctx, service, health, settings)
-	handler.UseLogger(errorLog)
-	if err := web.Run(ctx, listener, handler); err != nil {
-		return out.failure(err)
-	}
-	return successExitCode
+	return serveLoop(ctx, args, &out, settings)
 }
 
 // bootstrapSecrets génère les secrets absents au premier lancement ; le jeton neuf n'est écrit que sur stderr, une fois,

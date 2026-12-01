@@ -16,6 +16,8 @@ const (
 	LogCodeJobFailed          = "job_failed"
 	LogCodeJobPanicked        = "job_panicked"
 	LogCodeServerListening    = "server_listening"
+	LogCodeServerReloading    = "server_reloading"
+	LogCodeServerReloadFailed = "server_reload_failed"
 	LogCodeNonLoopbackWarning = "non_loopback_warning"
 	LogCodeHealthcheckFailed  = "healthcheck_failed"
 	LogCodeAPIInternalError   = "api_internal_error"

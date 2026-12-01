@@ -233,7 +233,7 @@ func (fake *fakeService) VolumeCommands(_ context.Context, name string) (app.Vol
 func useFakeService(t *testing.T, fake *fakeService) {
 	t.Helper()
 	previousService, previousDoctor := openService, openDoctorService
-	openService = func(context.Context, config.Config, app.StoredConfigLoader) (app.Service, io.Closer, error) {
+	openService = func(context.Context, config.Config, app.StoredConfigLoader, ...app.Option) (app.Service, io.Closer, error) {
 		return fake, nopCloser{}, nil
 	}
 	openDoctorService = func(config.Config) app.Service { return fake }

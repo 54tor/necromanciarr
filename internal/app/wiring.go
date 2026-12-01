@@ -43,7 +43,7 @@ var warningMultipleClients = i18n.Message{Key: i18n.KeyWarningMultipleClients}
 // de chemins, limiteur de lecture et registre de fichiers. Le Closer ferme les volumes sftp puis le store et garde
 // sa sonde de santé (Ping). Une erreur nomme le composant, jamais un secret. loadStored valide les éditions de la
 // configuration (nil : édition indisponible).
-func NewFromConfig(ctx context.Context, settings config.Config, loadStored StoredConfigLoader) (Service, io.Closer, error) {
+func NewFromConfig(ctx context.Context, settings config.Config, loadStored StoredConfigLoader, options ...Option) (Service, io.Closer, error) {
 	openedStore, err := store.Open(config.ResolveDBPath(settings))
 	if err != nil {
 		return nil, nil, fmt.Errorf("app: store: %w", err)
@@ -53,11 +53,22 @@ func NewFromConfig(ctx context.Context, settings config.Config, loadStored Store
 		return nil, nil, errors.Join(err, openedStore.Close())
 	}
 	deps.ConfigStore, deps.LoadStoredConfig = openedStore, loadStored
+	for _, option := range options {
+		option(&deps)
+	}
 	closer := serviceCloser{store: openedStore, volumes: volumes}
 	if err := clearSealedAtStart(ctx, openedStore, settings); err != nil {
 		return nil, nil, errors.Join(err, closer.Close())
 	}
 	return New(deps), closer, nil
+}
+
+// Option complète les Deps de NewFromConfig avant l'ouverture du Service.
+type Option func(*Deps)
+
+// WithReload branche le rappel de rechargement et l'erreur de la réouverture précédente (vide sinon).
+func WithReload(request func(), previousError string) Option {
+	return func(deps *Deps) { deps.RequestReload, deps.ReloadError = request, previousError }
 }
 
 // buildDeps rend aussi le Closer des volumes sftp du registre, à fermer avec le service.
