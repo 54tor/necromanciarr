@@ -320,6 +320,34 @@ func TestCancelJobEndsTheRunningJobAsCancelled(t *testing.T) {
 	}
 }
 
+func TestCancelJobWritesNoFailureLog(t *testing.T) {
+	var loggedCodes []string
+	describe := func(error) (int, ErrorBody) { return http.StatusInternalServerError, ErrorBody{} }
+	logLine := func(_ slog.Level, code string, _ i18n.Key, _ map[string]string) {
+		loggedCodes = append(loggedCodes, code)
+	}
+	runner := newJobRunner(context.Background(), describe, logLine)
+	started := make(chan struct{})
+	job, err := runner.start("match", func(ctx context.Context) (any, error) {
+		close(started)
+		<-ctx.Done()
+		return nil, ctx.Err()
+	})
+	if err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	<-started
+
+	if _, err := runner.cancel(job.ID); err != nil {
+		t.Fatalf("cancel: %v", err)
+	}
+	runner.wait()
+
+	if len(loggedCodes) != 0 {
+		t.Fatalf("gotValue log codes %v, expectedValue none for a cancelled job", loggedCodes)
+	}
+}
+
 func TestCancelJobRefusesAFinishedJob(t *testing.T) {
 	handler := newTestHandler(t, &fakeService{}, loopbackSettings())
 	finished := waitJob(t, handler, startJob(t, handler, "/api/dedupe/plan", `{}`).ID)
