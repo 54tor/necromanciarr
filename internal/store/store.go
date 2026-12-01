@@ -81,6 +81,12 @@ CREATE TABLE IF NOT EXISTS indexer_cache (
 	PRIMARY KEY (indexer, query_key)
 );
 CREATE INDEX IF NOT EXISTS indexer_cache_expiry ON indexer_cache(indexer, expires_at);
+CREATE TABLE IF NOT EXISTS provider_search_cache (
+	query_key TEXT PRIMARY KEY,
+	items_json TEXT NOT NULL,
+	expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS provider_search_cache_expiry ON provider_search_cache(expires_at);
 CREATE TABLE IF NOT EXISTS indexer_searched (
 	media_group_key TEXT NOT NULL,
 	indexer TEXT NOT NULL,
