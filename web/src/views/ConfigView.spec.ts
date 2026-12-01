@@ -298,6 +298,64 @@ describe('ConfigView', () => {
     }
   })
 
+  it('ConfigView garde le rechargement en attente pendant un long job puis le retire', async () => {
+    vi.useFakeTimers()
+    try {
+      let getCount = 0
+      const { wrapper } = await mountView({
+        'GET /api/config': () => {
+          getCount += 1
+          if (getCount === 1) return configSnapshot()
+          if (getCount <= 31) return configSnapshot({ reloadPending: true })
+          return configSnapshot()
+        },
+        'PUT /api/config/settings/{key}': configSnapshot({ reloadPending: true }),
+      })
+      await wrapper.get('[data-testid="edit-setting-linkType"]').trigger('click')
+      await flushPromises()
+      await clickInBody('config-form-submit')
+
+      await vi.advanceTimersByTimeAsync(90_000)
+      expect(getCount).toBeGreaterThan(16)
+      expect(wrapper.find('[data-testid="config-reload-pending"]').exists()).toBe(true)
+      expect(wrapper.find('[data-testid="config-reload-unknown"]').exists()).toBe(false)
+
+      await vi.advanceTimersByTimeAsync(120_000)
+      const valeurAttendue = false
+      const valeurObtenue = wrapper.find('[data-testid="config-reload-pending"]').exists()
+      expect(valeurObtenue).toBe(valeurAttendue)
+      expect(wrapper.find('[data-testid="config-reload-unknown"]').exists()).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('ConfigView signale un état inconnu après trop d’échecs consécutifs', async () => {
+    vi.useFakeTimers()
+    try {
+      let getCount = 0
+      const { wrapper } = await mountView({
+        'GET /api/config': () => {
+          getCount += 1
+          return getCount === 1 ? configSnapshot() : failure(503, 'unavailable')
+        },
+        'PUT /api/config/settings/{key}': configSnapshot({ reloadPending: true }),
+      })
+      await wrapper.get('[data-testid="edit-setting-linkType"]').trigger('click')
+      await flushPromises()
+      await clickInBody('config-form-submit')
+
+      await vi.advanceTimersByTimeAsync(60_000)
+
+      const valeurAttendue = 'Rechargez la page'
+      const valeurObtenue = wrapper.get('[data-testid="config-reload-unknown"]').text()
+      expect(valeurObtenue).toContain(valeurAttendue)
+      expect(wrapper.find('[data-testid="config-reload-pending"]').exists()).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('ConfigView signale un élément orphelin', async () => {
     const { wrapper, calls } = await mountView({
       'GET /api/config': configSnapshot({ orphans: [{ List: 'radarr', ItemID: ORPHAN_ID }] }),

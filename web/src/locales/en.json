@@ -696,6 +696,7 @@
     "loadFailed": "Could not load the configuration.",
     "restartRequired": "Configuration saved. Restart necromanciarr to apply it.",
     "reloadPending": "Configuration saved. Reloading: the service restarts internally, with a few seconds of unavailability.",
+    "reloadStateUnknown": "Reload state unknown: the server no longer answers. Reload the page.",
     "reloadError": "The reload failed: {message}. Restart necromanciarr to apply the configuration.",
     "settings": "Settings",
     "emptySettings": "No setting.",
@@ -922,6 +923,7 @@
     "restartBinary": "With the binary, stop the process then start it again:",
     "noRestart": "No restart is needed.",
     "reloadPending": "Configuration saved. Reloading: the service restarts internally, with a few seconds of unavailability.",
+    "reloadStateUnknown": "Reload state unknown: the server no longer answers. Reload the page.",
     "skipStep": "Skip this step"
   },
   "auth": {

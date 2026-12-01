@@ -63,6 +63,7 @@ const finished = ref(false)
 const testResult = ref<SetupTestResult>()
 const trackerMissing = ref(false)
 let stopReloadPoll: (() => void) | undefined
+const reloadStateUnknown = ref(false)
 const isPrefilled = ref(false)
 const itemSaved = ref(false)
 const form = reactive<SetupForm>(emptyForm())
@@ -70,6 +71,7 @@ const form = reactive<SetupForm>(emptyForm())
 /** Exposé pour que les tests remettent l'état partagé à zéro entre deux cas. */
 export function resetSetupState(): void {
   stopReloadPoll?.()
+  reloadStateUnknown.value = false
   snapshot.value = undefined
   stepIndex.value = 0
   finished.value = false
@@ -152,7 +154,9 @@ const needsSetup = computed(
 )
 const currentStep = computed<SetupStepId>(() => SETUP_STEPS[stepIndex.value] ?? 'indexers')
 const restartRequired = computed(() => snapshot.value?.restartRequired === true)
-const reloadPending = computed(() => snapshot.value?.reloadPending === true)
+const reloadPending = computed(
+  () => snapshot.value?.reloadPending === true && !reloadStateUnknown.value,
+)
 const isTestPassed = computed(
   () => testResult.value?.status === 'ok' || testResult.value?.status === 'warn',
 )
@@ -218,9 +222,13 @@ export function useSetup() {
 
   function adopt(written: ConfigSnapshot): void {
     snapshot.value = written
+    reloadStateUnknown.value = false
     stopReloadPoll?.()
     if (written.reloadPending) {
-      stopReloadPoll = pollUntilReloaded((reloaded) => (snapshot.value = reloaded))
+      stopReloadPoll = pollUntilReloaded(
+        (reloaded) => (snapshot.value = reloaded),
+        () => (reloadStateUnknown.value = true),
+      )
     }
   }
 
@@ -346,6 +354,7 @@ export function useSetup() {
     finished,
     restartRequired,
     reloadPending,
+    reloadStateUnknown,
     itemSaved,
     needsSetup,
     needsTest,

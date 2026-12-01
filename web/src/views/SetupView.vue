@@ -116,6 +116,14 @@ onUnmounted(setup.clearSecrets)
         <code class="rounded-md bg-muted p-2 font-mono text-sm">{{ BINARY_RESTART_COMMAND }}</code>
       </template>
       <p
+        v-else-if="setup.reloadStateUnknown.value"
+        role="alert"
+        data-testid="setup-reload-unknown"
+        class="text-sm text-state-warn"
+      >
+        {{ t('setup.reloadStateUnknown') }}
+      </p>
+      <p
         v-else-if="setup.reloadPending.value"
         data-testid="setup-reload-pending"
         class="text-sm text-muted-foreground"

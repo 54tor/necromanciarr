@@ -11,7 +11,10 @@ export function useConfig() {
   const loading = ref(false)
   const loadFailed = ref(false)
   const restartRequired = computed(() => snapshot.value?.restartRequired === true)
-  const reloadPending = computed(() => snapshot.value?.reloadPending === true)
+  const reloadStateUnknown = ref(false)
+  const reloadPending = computed(
+    () => snapshot.value?.reloadPending === true && !reloadStateUnknown.value,
+  )
   const reloadError = computed(() => snapshot.value?.reloadError)
 
   async function load(): Promise<void> {
@@ -19,7 +22,10 @@ export function useConfig() {
     const loaded = await call(() => api.getConfig())
     loading.value = false
     loadFailed.value = loaded === undefined
-    if (loaded) snapshot.value = loaded
+    if (loaded) {
+      snapshot.value = loaded
+      reloadStateUnknown.value = false
+    }
   }
 
   let stopReloadPoll: (() => void) | undefined
@@ -29,9 +35,13 @@ export function useConfig() {
     const written = await call(task)
     if (written) {
       snapshot.value = written
+      reloadStateUnknown.value = false
       stopReloadPoll?.()
       if (written.reloadPending) {
-        stopReloadPoll = pollUntilReloaded((reloaded) => (snapshot.value = reloaded))
+        stopReloadPoll = pollUntilReloaded(
+          (reloaded) => (snapshot.value = reloaded),
+          () => (reloadStateUnknown.value = true),
+        )
       }
     }
     return written !== undefined
@@ -44,6 +54,7 @@ export function useConfig() {
     pending,
     restartRequired,
     reloadPending,
+    reloadStateUnknown,
     reloadError,
     load,
     saveSetting: (key: string, value: unknown) => write(() => api.putConfigSetting(key, value)),

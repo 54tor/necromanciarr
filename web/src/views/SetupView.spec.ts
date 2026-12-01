@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '@/App.vue'
 import type { ConfigSnapshot, SetupTestResult } from '@/api/types'
 import { busyStatus, okReport } from '@/test/fixtures'
-import { installFakeApi, resetAppState } from '@/test/fakeApi'
+import { failure, installFakeApi, resetAppState } from '@/test/fakeApi'
 import { stubViewport } from '@/test/viewport'
 import { useSetup } from '@/composables/useSetup'
 import SetupView from './SetupView.vue'
@@ -270,6 +270,41 @@ describe('SetupView', () => {
       expect(wrapper.find('[data-testid="setup-reload-pending"]').exists()).toBe(true)
 
       await vi.advanceTimersByTimeAsync(1000)
+      expect(wrapper.find('[data-testid="setup-reload-pending"]').exists()).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('SetupView_showsAnUnknownStateAfterTooManyConsecutiveFailures', async () => {
+    vi.useFakeTimers()
+    try {
+      let saved = false
+      const reloadingSnapshot: ConfigSnapshot = { ...emptySnapshot, reloadPending: true }
+      const save = () => {
+        saved = true
+        return reloadingSnapshot
+      }
+      installFakeApi({
+        'GET /api/config': () => (saved ? failure(503, 'unavailable') : emptySnapshot),
+        'POST /api/setup/test': okTest,
+        'PUT /api/config/lists/{list}/{id}': save,
+        'PUT /api/config/settings/{key}': save,
+      })
+      const wrapper = mount(SetupView)
+      await flushPromises()
+      await goToProviderStep(wrapper)
+      await fill(wrapper, 'field-trackerKey', 'tracker')
+      await fill(wrapper, 'field-trackerAnnounce', 'https://tracker.example.com/announce/passkey')
+      await wrapper.get('[data-testid="save"]').trigger('click')
+      await flushPromises()
+      await wrapper.get('[data-testid="skip-step"]').trigger('click')
+
+      await vi.advanceTimersByTimeAsync(60_000)
+
+      const valeurAttendue = true
+      const valeurObtenue = wrapper.find('[data-testid="setup-reload-unknown"]').exists()
+      expect(valeurObtenue).toBe(valeurAttendue)
       expect(wrapper.find('[data-testid="setup-reload-pending"]').exists()).toBe(false)
     } finally {
       vi.useRealTimers()

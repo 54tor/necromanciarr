@@ -172,6 +172,16 @@ onMounted(config.load)
     </p>
 
     <p
+      v-if="config.reloadStateUnknown.value"
+      role="alert"
+      data-testid="config-reload-unknown"
+      class="flex items-center gap-2 rounded-md bg-state-warn-surface p-3 text-sm text-state-warn"
+    >
+      <TriangleAlert class="size-4 shrink-0" aria-hidden="true" />
+      {{ t('config.reloadStateUnknown') }}
+    </p>
+
+    <p
       v-if="config.reloadError.value"
       role="alert"
       data-testid="config-reload-error"
