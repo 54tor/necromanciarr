@@ -68,7 +68,7 @@ func modesOf(modes ...string) torznab.Caps {
 func runCheck(t *testing.T, settings config.Config, deps Deps, checkID string) Outcome {
 	t.Helper()
 	if deps.NewCapsReader == nil && checkID != "torznab:12" {
-		deps.NewCapsReader = func(config.TorznabIndexer) (CapsReader, error) { return fakeCaps{caps: modesOf("movie")}, nil }
+		deps.NewCapsReader = func(config.TorznabIndexer) (CapsReader, error) { return fakeCaps{caps: modesOf("search")}, nil }
 	}
 	return resultOf(t, Run(context.Background(), Build(settings, deps)), checkID)
 }
@@ -132,16 +132,16 @@ func TestDoctor_torznabMapsClientErrorsToCodes(t *testing.T) {
 	}
 }
 
-func TestDoctor_torznabWarnsWithoutMovieOrTvsearch(t *testing.T) {
+func TestDoctor_torznabWarnsWithoutSearchMode(t *testing.T) {
 	scenarios := []struct {
 		name           string
 		caps           torznab.Caps
 		expectedStatus Status
 		expectedCode   string
 	}{
-		{"search only", modesOf("search"), Warn, CodeTorznabNoMediaMode},
+		{"search only", modesOf("search"), OK, CodeTorznabOK},
+		{"movie", modesOf("movie"), Warn, CodeTorznabNoMediaMode},
 		{"nothing", modesOf(), Warn, CodeTorznabNoMediaMode},
-		{"movie", modesOf("movie"), OK, CodeTorznabOK},
 		{"tvsearch", modesOf("search", "tvsearch"), OK, CodeTorznabOK},
 	}
 	for _, scenario := range scenarios {
@@ -156,7 +156,7 @@ func TestDoctor_torznabWarnsWithoutMovieOrTvsearch(t *testing.T) {
 }
 
 func TestDoctor_torznabHasOneCheckPerIndexerAndNoneWithoutIndexers(t *testing.T) {
-	deps := capsDeps(fakeCaps{caps: modesOf("movie")}, nil)
+	deps := capsDeps(fakeCaps{caps: modesOf("search")}, nil)
 
 	withIndexers := Build(sourceSettings("http://example.com/12/api?apikey=fake-key-value", "http://example.com/13/api?apikey=fake-key-value"), deps)
 	without := Build(sourceSettings(), deps)
@@ -329,7 +329,7 @@ func TestDoctor_prowlarrOnlyEvaluatesFeedsServedByItsOwnHost(t *testing.T) {
 }
 
 func TestDoctor_torznabWarnsForAnIndexerOmittedFromSourceOrder(t *testing.T) {
-	deps := capsDeps(fakeCaps{caps: modesOf("movie")}, nil)
+	deps := capsDeps(fakeCaps{caps: modesOf("search")}, nil)
 	scenarios := []struct {
 		name           string
 		sourceOrder    []string

@@ -478,7 +478,7 @@ Contrat HTTP défini dans [`docs/contract/openapi.yaml`](../contract/openapi.yam
 | `auth` | écoute loopback, ou jeton présent | hors loopback sans `NECROMANCIARR_AUTH_TOKEN` |
 | `library-roots` | racine lisible, un média trouvé dans les 2000 premières entrées | racine absente, non dossier ou illisible ; `warn` si aucune racine ou aucun média trouvé |
 | `library-api` | authentification, recherche, filtre `size` | accès refusé, chemin inconnu, indisponible ; `warn` si `size` ignoré |
-| `torznab:<name>` | capacités (`t=caps`, aucune recherche ni téléchargement compté), clé acceptée, un mode de recherche film ou série | clé refusée, injoignable, réponse hostile ; `warn` si ni `movie-search` ni `tv-search` |
+| `torznab:<name>` | capacités (`t=caps`, aucune recherche ni téléchargement compté), clé acceptée, un mode `search` | clé refusée, injoignable, réponse hostile ; `warn` sans `search` |
 | `prowlarr` | API native : liste des indexeurs | clé refusée ; `warn` pour une entrée `torznab` absente ou désactivée dans Prowlarr |
 | `qbittorrent` | connexion, liste, mode lecture seule, clients écartés | connexion ou identifiants refusés ; `warn` pour un client non pris en charge |
 | `link-feasibility` | sonde réelle des sortes de liens dans chaque dossier de liens et racine torrent ; comparaison de volume avec chaque racine de bibliothèque (sans rien écrire dans la bibliothèque) | aucune sorte voulue acceptée, hardlink ou reflink entre volumes différents ; `warn` si seul un symlink traverse |

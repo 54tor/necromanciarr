@@ -78,7 +78,7 @@ func checkTorznab(ctx context.Context, indexer config.TorznabIndexer, sourceOrde
 		return torznabFailure(err)
 	}
 	var collected findings
-	if hasMediaMode(caps) {
+	if hasSearchMode(caps) {
 		collected.add(OK, CodeTorznabOK, message(i18n.KeyDoctorTorznabOK, "modes", modesText(caps)), i18n.Message{})
 	} else {
 		collected.add(Warn, CodeTorznabNoMediaMode, message(i18n.KeyDoctorTorznabNoMediaMode, "modes", modesText(caps)),
@@ -116,10 +116,9 @@ func torznabFailure(err error) Result {
 	}
 }
 
-func hasMediaMode(caps torznab.Caps) bool {
-	_, hasMovie := caps.Modes["movie"]
-	_, hasTV := caps.Modes["tvsearch"]
-	return hasMovie || hasTV
+func hasSearchMode(caps torznab.Caps) bool {
+	_, hasSearch := caps.Modes["search"]
+	return hasSearch
 }
 
 func modesText(caps torznab.Caps) string {

@@ -39,7 +39,7 @@ func TestCheckTorznabIndexer_ignoresTheCapsCacheAndTheSourceOrder(t *testing.T) 
 	deps := Deps{
 		NewCapsReader: func(config.TorznabIndexer) (CapsReader, error) {
 			calls++
-			return fakeCaps{caps: modesOf("movie")}, nil
+			return fakeCaps{caps: modesOf("search")}, nil
 		},
 		CapsCache: NewCapsCache(time.Hour, nil),
 	}

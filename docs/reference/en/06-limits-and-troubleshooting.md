@@ -120,7 +120,7 @@ Each result carries a stable `code` in snake_case, identical in French and Engli
 | `torznab:12` | `torznab_hostile_response` | `fail` | response refused (`DOCTYPE` or `ENTITY`, nesting too deep, more than 500 items): the URL is not a trusted feed |
 | `torznab:12` | `torznab_bad_response` | `fail` | not a Torznab feed: wrong path (Prowlarr: `/<id>/api`) |
 | `torznab:12` | `torznab_not_in_source_order` | `warn` | the indexer is missing from `sourceOrder`: it is never queried; add it or remove it from `torznab` |
-| `torznab:12` | `torznab_no_media_mode` | `warn` | neither `movie-search` nor `tv-search`: the indexer will give no candidate |
+| `torznab:12` | `torznab_no_media_mode` | `warn` | no `search`: the indexer is never queried |
 | `prowlarr` | `prowlarr_ok` | `ok` | indexer list read, every `torznab` entry that comes from Prowlarr is enabled there |
 | `prowlarr` | `prowlarr_access_denied` | `fail` | the `?apikey=` of `prowlarr` (Settings > General > API Key) |
 | `prowlarr` | `prowlarr_unreachable`, `prowlarr_bad_response` | `fail` | `prowlarr` is the root of the native API (`http://host:9696`, plus the URL base), not a feed; Prowlarr started |
