@@ -106,5 +106,15 @@ export function useJobs() {
 
   onScopeDispose(() => [...ownWaiters].forEach((jobId) => waiters.get(jobId)?.(undefined)))
 
-  return { jobs, runningJob, busy, unreachable, start, stop, stopping, waitFor, refresh: refreshJobs }
+  return {
+    jobs,
+    runningJob,
+    busy,
+    unreachable,
+    start,
+    stop,
+    stopping,
+    waitFor,
+    refresh: refreshJobs,
+  }
 }
