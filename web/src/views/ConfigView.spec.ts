@@ -266,6 +266,38 @@ describe('ConfigView', () => {
     expect(wrapper.find('[data-testid="config-reload-pending"]').exists()).toBe(true)
   })
 
+  it('ConfigView remplace le rechargement en attente par l’erreur après une coupure', async () => {
+    vi.useFakeTimers()
+    try {
+      let getCount = 0
+      const { wrapper } = await mountView({
+        'GET /api/config': () => {
+          getCount += 1
+          if (getCount === 1) return configSnapshot()
+          if (getCount === 2) return failure(503, 'unavailable')
+          return configSnapshot({ reloadError: 'bind: address already in use' })
+        },
+        'PUT /api/config/settings/{key}': configSnapshot({ reloadPending: true }),
+      })
+      await wrapper.get('[data-testid="edit-setting-linkType"]').trigger('click')
+      await flushPromises()
+      await clickInBody('config-form-submit')
+      expect(wrapper.find('[data-testid="config-reload-pending"]').exists()).toBe(true)
+
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(wrapper.find('[data-testid="config-reload-pending"]').exists()).toBe(true)
+      expect(wrapper.text()).not.toContain('Impossible de charger la configuration.')
+
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(wrapper.find('[data-testid="config-reload-pending"]').exists()).toBe(false)
+      expect(wrapper.get('[data-testid="config-reload-error"]').text()).toContain(
+        'address already in use',
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('ConfigView signale un élément orphelin', async () => {
     const { wrapper, calls } = await mountView({
       'GET /api/config': configSnapshot({ orphans: [{ List: 'radarr', ItemID: ORPHAN_ID }] }),

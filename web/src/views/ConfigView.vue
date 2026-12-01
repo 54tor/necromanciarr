@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { RefreshCw, RotateCw } from '@lucide/vue'
+import { RefreshCw, RotateCw, TriangleAlert } from '@lucide/vue'
 import { computed, onMounted, ref } from 'vue'
 import type { ConfigItem } from '@/api/types'
 import ConfigEditDialog from '@/components/config/ConfigEditDialog.vue'
@@ -175,9 +175,9 @@ onMounted(config.load)
       v-if="config.reloadError.value"
       role="alert"
       data-testid="config-reload-error"
-      class="flex items-center gap-2 rounded-md bg-state-warn-surface p-3 text-sm text-state-warn"
+      class="flex items-center gap-2 rounded-md bg-state-fail-surface p-3 text-sm text-state-fail"
     >
-      <RotateCw class="size-4 shrink-0" aria-hidden="true" />
+      <TriangleAlert class="size-4 shrink-0" aria-hidden="true" />
       {{ t('config.reloadError', { message: config.reloadError.value }) }}
     </p>
 

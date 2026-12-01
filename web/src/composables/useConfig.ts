@@ -1,7 +1,8 @@
-import { computed, ref } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, ref } from 'vue'
 import { api } from '@/api/endpoints'
 import type { ConfigSnapshot } from '@/api/types'
 import { useApi } from '@/composables/useApi'
+import { pollUntilReloaded } from '@/composables/reloadPoll'
 
 /** useConfig garde la configuration relue : chaque écriture rend la vue entière, qui remplace la précédente. */
 export function useConfig() {
@@ -21,9 +22,18 @@ export function useConfig() {
     if (loaded) snapshot.value = loaded
   }
 
+  let stopReloadPoll: (() => void) | undefined
+  if (getCurrentScope()) onScopeDispose(() => stopReloadPoll?.())
+
   async function write(task: () => Promise<ConfigSnapshot>): Promise<boolean> {
     const written = await call(task)
-    if (written) snapshot.value = written
+    if (written) {
+      snapshot.value = written
+      stopReloadPoll?.()
+      if (written.reloadPending) {
+        stopReloadPoll = pollUntilReloaded((reloaded) => (snapshot.value = reloaded))
+      }
+    }
     return written !== undefined
   }
 

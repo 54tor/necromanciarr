@@ -2,6 +2,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { api } from '@/api/endpoints'
 import type { ConfigItem, ConfigSnapshot, SetupCandidate, SetupTestResult } from '@/api/types'
 import { useApi } from '@/composables/useApi'
+import { pollUntilReloaded } from '@/composables/reloadPoll'
 import { endpointId } from '@/lib/configFields'
 import { setupSkipped } from '@/state/session'
 
@@ -61,12 +62,14 @@ const stepIndex = ref(0)
 const finished = ref(false)
 const testResult = ref<SetupTestResult>()
 const trackerMissing = ref(false)
+let stopReloadPoll: (() => void) | undefined
 const isPrefilled = ref(false)
 const itemSaved = ref(false)
 const form = reactive<SetupForm>(emptyForm())
 
 /** Exposé pour que les tests remettent l'état partagé à zéro entre deux cas. */
 export function resetSetupState(): void {
+  stopReloadPoll?.()
   snapshot.value = undefined
   stepIndex.value = 0
   finished.value = false
@@ -213,15 +216,23 @@ export function useSetup() {
     })
   }
 
+  function adopt(written: ConfigSnapshot): void {
+    snapshot.value = written
+    stopReloadPoll?.()
+    if (written.reloadPending) {
+      stopReloadPoll = pollUntilReloaded((reloaded) => (snapshot.value = reloaded))
+    }
+  }
+
   async function writeItem(list: string, itemId: string, element: Record<string, unknown>) {
     const written = await call(() => api.putConfigItem(list, itemId, element))
-    if (written) snapshot.value = written
+    if (written) adopt(written)
     return written !== undefined
   }
 
   async function writeSetting(key: string, value: unknown) {
     const written = await call(() => api.putConfigSetting(key, value))
-    if (written) snapshot.value = written
+    if (written) adopt(written)
     return written !== undefined
   }
 
