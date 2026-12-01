@@ -108,6 +108,13 @@ CREATE TABLE IF NOT EXISTS candidate_holds (
 	details TEXT NOT NULL DEFAULT '{}',
 	updated_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS file_searches (
+	media_file_id INTEGER PRIMARY KEY REFERENCES media_files(id) ON DELETE CASCADE,
+	size INTEGER NOT NULL,
+	provider TEXT NOT NULL,
+	state TEXT NOT NULL,
+	searched_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS run_lock (
 	id INTEGER PRIMARY KEY CHECK (id = 1),
 	holder TEXT NOT NULL,
