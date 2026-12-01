@@ -6,21 +6,16 @@ import { pollUntilReloaded } from '@/composables/reloadPoll'
 import { endpointId } from '@/lib/configFields'
 import { setupSkipped } from '@/state/session'
 
-const SETUP_STEPS = ['arr', 'torrentClient', 'folders', 'provider', 'indexers'] as const
+const SETUP_STEPS = ['torrentClient', 'folders', 'provider', 'indexers'] as const
 export type SetupStepId = (typeof SETUP_STEPS)[number]
-type ArrKind = 'radarr' | 'sonarr'
 
 const CROSS_SEED_ORIGIN = 'cross-seed'
-const TESTED_STEPS: readonly SetupStepId[] = ['arr', 'torrentClient', 'indexers']
-const REPEATABLE_STEPS: readonly SetupStepId[] = ['arr', 'indexers']
+const TESTED_STEPS: readonly SetupStepId[] = ['torrentClient', 'indexers']
 const SOURCE_ORDER_KEY = 'sourceOrder'
 const TORZNAB_SOURCE_PREFIX = 'torznab:'
 const CLIENT_PREFIX = /^torrentClients\[\d+\]:\s*/
 
 interface SetupForm {
-  arrKind: ArrKind
-  arrUrl: string
-  arrApiKey: string
   clientUrl: string
   clientUsername: string
   clientPassword: string
@@ -38,9 +33,6 @@ interface SetupForm {
 }
 
 const emptyForm = (): SetupForm => ({
-  arrKind: 'radarr',
-  arrUrl: '',
-  arrApiKey: '',
   clientUrl: '',
   clientUsername: '',
   clientPassword: '',
@@ -84,7 +76,6 @@ export function resetSetupState(): void {
 }
 
 function clearSecrets(): void {
-  form.arrApiKey = ''
   form.clientPassword = ''
   form.libraryToken = ''
   form.trackerAnnounce = ''
@@ -93,9 +84,6 @@ function clearSecrets(): void {
 }
 
 const TESTED_FIELDS = (): string[] => [
-  form.arrKind,
-  form.arrUrl,
-  form.arrApiKey,
   form.clientUrl,
   form.clientUsername,
   form.clientPassword,
@@ -116,11 +104,6 @@ const textOf = (value: unknown): string => (typeof value === 'string' ? value : 
 function prefillFromCrossSeed(): void {
   if (isPrefilled.value) return
   isPrefilled.value = true
-  const arr = importedItem('radarr') ?? importedItem('sonarr')
-  if (arr) {
-    form.arrKind = importedItem('radarr') ? 'radarr' : 'sonarr'
-    form.arrUrl = textOf(arr.element.url)
-  }
   const client = importedItem('torrentClients')
   if (client) {
     form.clientUrl = textOf(client.element.url)
@@ -132,25 +115,13 @@ function prefillFromCrossSeed(): void {
   if (linkDir) form.linkDir = textOf(linkDir.element.path)
 }
 
-const SETUP_LISTS = ['radarr', 'sonarr', 'torrentClients']
-const ARR_LISTS_WITH_REQUIRED_KEY = ['radarr', 'sonarr']
-const REQUIRED_KEY_FIELD = 'apiKey'
+const SETUP_LISTS = ['torrentClients']
 
 const isConfigEmpty = computed(
   () => snapshot.value !== undefined && SETUP_LISTS.every((list) => itemsOf(list).length === 0),
 )
-// Le serveur garde la clé d'un secret posé (valeur null) et omet celle d'un secret absent ; le mot de passe d'un
-// client torrent reste facultatif (qBittorrent local sans authentification).
-const hasUnsetSecret = computed(() =>
-  ARR_LISTS_WITH_REQUIRED_KEY.some((list) =>
-    itemsOf(list).some((item) => !(REQUIRED_KEY_FIELD in item.element)),
-  ),
-)
 const needsSetup = computed(
-  () =>
-    snapshot.value !== undefined &&
-    (isConfigEmpty.value || hasUnsetSecret.value) &&
-    !setupSkipped.value,
+  () => snapshot.value !== undefined && isConfigEmpty.value && !setupSkipped.value,
 )
 const currentStep = computed<SetupStepId>(() => SETUP_STEPS[stepIndex.value] ?? 'indexers')
 const restartRequired = computed(() => snapshot.value?.restartRequired === true)
@@ -203,18 +174,10 @@ export function useSetup() {
         password: form.clientPassword,
       })
     }
-    if (currentStep.value === 'indexers') {
-      return testCandidate('torznab', {
-        name: form.indexerName,
-        url: form.indexerUrl,
-        apiKey: form.indexerApiKey,
-        username: '',
-        password: '',
-      })
-    }
-    return testCandidate(form.arrKind, {
-      url: form.arrUrl,
-      apiKey: form.arrApiKey,
+    return testCandidate('torznab', {
+      name: form.indexerName,
+      url: form.indexerUrl,
+      apiKey: form.indexerApiKey,
       username: '',
       password: '',
     })
@@ -242,11 +205,6 @@ export function useSetup() {
     const written = await call(() => api.putConfigSetting(key, value))
     if (written) adopt(written)
     return written !== undefined
-  }
-
-  async function saveArr(): Promise<boolean> {
-    const element = omitBlank({ url: form.arrUrl, apiKey: form.arrApiKey })
-    return writeItem(form.arrKind, endpointId(form.arrUrl), element)
   }
 
   async function saveTorrentClient(): Promise<boolean> {
@@ -302,7 +260,6 @@ export function useSetup() {
   }
 
   const SAVERS: Record<SetupStepId, () => Promise<boolean>> = {
-    arr: saveArr,
     torrentClient: saveTorrentClient,
     folders: saveFolders,
     provider: saveProvider,
@@ -314,7 +271,7 @@ export function useSetup() {
     if (!(await SAVERS[currentStep.value]())) return
     testResult.value = undefined
     clearSecrets()
-    if (REPEATABLE_STEPS.includes(currentStep.value)) itemSaved.value = true
+    if (currentStep.value === 'indexers') itemSaved.value = true
     else advance()
   }
 
@@ -329,17 +286,11 @@ export function useSetup() {
   }
 
   function addAnotherItem(): void {
-    if (currentStep.value === 'indexers') {
-      form.indexerName = ''
-      form.indexerUrl = ''
-      form.indexerApiKey = ''
-      form.indexerTracker = ''
-      form.healthApiUrl = ''
-    } else {
-      form.arrKind = 'radarr'
-      form.arrUrl = ''
-      form.arrApiKey = ''
-    }
+    form.indexerName = ''
+    form.indexerUrl = ''
+    form.indexerApiKey = ''
+    form.indexerTracker = ''
+    form.healthApiUrl = ''
     testResult.value = undefined
     itemSaved.value = false
   }

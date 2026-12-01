@@ -39,17 +39,37 @@ describe('SetupView', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
-  it('SetupView_showsTheArrStepFirstWithOneHelpSentencePerField', async () => {
+  it('SetupView_showsTheTorrentClientStepFirstWithOneHelpSentencePerField', async () => {
     installFakeApi({ 'GET /api/config': emptySnapshot })
 
     const wrapper = mount(SetupView)
     await flushPromises()
 
     expect(wrapper.get('[data-testid="step-indicator"]').text()).toContain('1')
-    expect(wrapper.find('[data-testid="field-arrUrl"]').exists()).toBe(true)
-    const gotHelps = wrapper.findAll('[data-testid^="help-arr"]')
+    expect(wrapper.find('[data-testid="field-clientUrl"]').exists()).toBe(true)
+    const gotHelps = wrapper.findAll('[data-testid^="help-client"]')
     expect(gotHelps).toHaveLength(3)
     gotHelps.forEach((help) => expect(help.text()).not.toBe(''))
+  })
+
+  it('SetupView_offersOnlyTheTorrentClientAndIndexerKinds', async () => {
+    const calls = installFakeApi(indexerRoutes(emptySnapshot))
+    const wrapper = mount(SetupView)
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid^="field-arr"]').exists()).toBe(false)
+    expect(wrapper.find('select').exists()).toBe(false)
+    expect(wrapper.text()).not.toMatch(/radarr|sonarr/i)
+    expect(wrapper.get('[data-testid="step-indicator"]').text()).toContain('4')
+    await goToIndexersStep(wrapper)
+    await fillIndexer(wrapper)
+    await wrapper.get('[data-testid="test"]').trigger('click')
+    await flushPromises()
+
+    const gotKinds = calls
+      .filter((call) => call.method === 'POST')
+      .map((call) => (call.body as { kind: string }).kind)
+    expect(gotKinds).toEqual(['qbittorrent', 'torznab'])
   })
 
   it('SetupView_failedTestShowsServerDetailAndHintAndKeepsSaveDisabled', async () => {
@@ -57,8 +77,8 @@ describe('SetupView', () => {
     const wrapper = mount(SetupView)
     await flushPromises()
 
-    await fill(wrapper, 'field-arrUrl', 'http://radarr:7878')
-    await fill(wrapper, 'field-arrApiKey', 'key')
+    await fill(wrapper, 'field-clientUrl', 'http://qbittorrent:8080')
+    await fill(wrapper, 'field-clientPassword', 'key')
     await wrapper.get('[data-testid="test"]').trigger('click')
     await flushPromises()
 
@@ -72,12 +92,12 @@ describe('SetupView', () => {
     const calls = installFakeApi({
       'GET /api/config': emptySnapshot,
       'POST /api/setup/test': okTest,
-      'PUT /api/config/lists/radarr/{id}': savedSnapshot(true),
+      'PUT /api/config/lists/torrentClients/{id}': savedSnapshot(true),
     })
     const wrapper = mount(SetupView)
     await flushPromises()
-    await fill(wrapper, 'field-arrUrl', 'http://radarr:7878')
-    await fill(wrapper, 'field-arrApiKey', 'key')
+    await fill(wrapper, 'field-clientUrl', 'http://qbittorrent:8080')
+    await fill(wrapper, 'field-clientPassword', 'key')
     await wrapper.get('[data-testid="test"]').trigger('click')
     await flushPromises()
 
@@ -86,22 +106,23 @@ describe('SetupView', () => {
     await flushPromises()
 
     const gotWrite = calls.find((call) => call.method === 'PUT')
-    expect(gotWrite?.path).toBe('/api/config/lists/radarr/http%3A%2F%2Fradarr%3A7878')
-    expect(gotWrite?.body).toEqual({ element: { url: 'http://radarr:7878', apiKey: 'key' } })
-    await wrapper.get('[data-testid="continue"]').trigger('click')
+    expect(gotWrite?.path).toBe('/api/config/lists/torrentClients/http%3A%2F%2Fqbittorrent%3A8080')
+    expect(gotWrite?.body).toEqual({
+      element: { type: 'qbittorrent', url: 'http://qbittorrent:8080', password: 'key' },
+    })
     expect(wrapper.get('[data-testid="step-indicator"]').text()).toContain('2')
-    expect(wrapper.find('[data-testid="field-clientUrl"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="field-libraryRoots"]').exists()).toBe(true)
   })
 
   it('SetupView_editingAFieldAfterATestDisablesSaveAgain', async () => {
     installFakeApi({ 'GET /api/config': emptySnapshot, 'POST /api/setup/test': okTest })
     const wrapper = mount(SetupView)
     await flushPromises()
-    await fill(wrapper, 'field-arrUrl', 'http://radarr:7878')
+    await fill(wrapper, 'field-clientUrl', 'http://qbittorrent:8080')
     await wrapper.get('[data-testid="test"]').trigger('click')
     await flushPromises()
 
-    await fill(wrapper, 'field-arrUrl', 'http://radarr:7879')
+    await fill(wrapper, 'field-clientUrl', 'http://qbittorrent:8081')
 
     expect(wrapper.get('[data-testid="save"]').attributes('disabled')).toBeDefined()
   })
@@ -110,16 +131,9 @@ describe('SetupView', () => {
     installFakeApi({
       'GET /api/config': emptySnapshot,
       'POST /api/setup/test': { ...okTest, detail: 'torrentClients[0]: Authentification refusée.' },
-      'PUT /api/config/lists/radarr/{id}': emptySnapshot,
     })
     const wrapper = mount(SetupView)
     await flushPromises()
-    await fill(wrapper, 'field-arrUrl', 'http://radarr:7878')
-    await wrapper.get('[data-testid="test"]').trigger('click')
-    await flushPromises()
-    await wrapper.get('[data-testid="save"]').trigger('click')
-    await flushPromises()
-    await wrapper.get('[data-testid="continue"]').trigger('click')
 
     await fill(wrapper, 'field-clientUrl', 'http://qbittorrent:8080')
     await wrapper.get('[data-testid="test"]').trigger('click')
@@ -135,14 +149,6 @@ describe('SetupView', () => {
       'GET /api/config': {
         ...emptySnapshot,
         lists: {
-          radarr: [
-            {
-              itemId: 'http://radarr:7878',
-              element: { url: 'http://radarr:7878', apiKey: null },
-              origin: 'cross-seed',
-              drift: false,
-            },
-          ],
           torrentClients: [
             {
               itemId: 'http://qbittorrent:8080',
@@ -158,8 +164,9 @@ describe('SetupView', () => {
     const wrapper = mount(SetupView)
     await flushPromises()
 
-    const gotUrl = (wrapper.get('[data-testid="field-arrUrl"]').element as HTMLInputElement).value
-    expect(gotUrl).toBe('http://radarr:7878')
+    const gotUrl = (wrapper.get('[data-testid="field-clientUrl"]').element as HTMLInputElement)
+      .value
+    expect(gotUrl).toBe('http://qbittorrent:8080')
   })
 
   it('SetupView_providerStepRefusesToFinishWithoutATracker', async () => {
@@ -331,15 +338,6 @@ describe('SetupView', () => {
   })
 })
 
-function importedRadarr(element: Record<string, unknown>): ConfigSnapshot {
-  return {
-    ...emptySnapshot,
-    lists: {
-      radarr: [{ itemId: 'http://radarr:7878', element, origin: 'cross-seed', drift: false }],
-    },
-  }
-}
-
 async function readNeedsSetup(snapshot: ConfigSnapshot, isSkipped = false): Promise<boolean> {
   installFakeApi({ 'GET /api/config': snapshot })
   const setup = useSetup()
@@ -355,22 +353,10 @@ describe('needsSetup', () => {
     expect(await readNeedsSetup(emptySnapshot)).toBe(true)
   })
 
-  it('needsSetup_isTrueWhenAnImportedServiceHasNoApiKey', async () => {
-    expect(await readNeedsSetup(importedRadarr({ url: 'http://radarr:7878' }))).toBe(true)
-  })
-
   it('needsSetup_isFalseWhenATorrentClientHasNoPassword', async () => {
     const snapshot: ConfigSnapshot = {
       ...emptySnapshot,
       lists: {
-        radarr: [
-          {
-            itemId: 'http://radarr:7878',
-            element: { url: 'http://radarr:7878', apiKey: null },
-            origin: 'override',
-            drift: false,
-          },
-        ],
         torrentClients: [
           {
             itemId: 'http://qbittorrent:8080',
@@ -384,17 +370,12 @@ describe('needsSetup', () => {
     expect(await readNeedsSetup(snapshot)).toBe(false)
   })
 
-  it('needsSetup_isFalseWhenEverySecretIsSet', async () => {
-    const snapshot = importedRadarr({ url: 'http://radarr:7878', apiKey: null })
-    expect(await readNeedsSetup(snapshot)).toBe(false)
-  })
-
   it('needsSetup_isFalseOnceSkipped', async () => {
     expect(await readNeedsSetup(emptySnapshot, true)).toBe(false)
   })
 })
 
-describe('SetupView secrets and services', () => {
+describe('SetupView secrets', () => {
   beforeEach(() => {
     resetAppState()
     stubViewport(1280)
@@ -405,60 +386,29 @@ describe('SetupView secrets and services', () => {
     installFakeApi({
       'GET /api/config': emptySnapshot,
       'POST /api/setup/test': okTest,
-      'PUT /api/config/lists/radarr/{id}': emptySnapshot,
+      'PUT /api/config/lists/torrentClients/{id}': emptySnapshot,
     })
     const wrapper = mount(SetupView)
     await flushPromises()
-    await fill(wrapper, 'field-arrUrl', 'http://radarr:7878')
-    await fill(wrapper, 'field-arrApiKey', 'key')
+    await fill(wrapper, 'field-clientUrl', 'http://qbittorrent:8080')
+    await fill(wrapper, 'field-clientPassword', 'key')
     await wrapper.get('[data-testid="test"]').trigger('click')
     await flushPromises()
     await wrapper.get('[data-testid="save"]').trigger('click')
     await flushPromises()
 
-    expect(useSetup().form.arrApiKey).toBe('')
+    expect(useSetup().form.clientPassword).toBe('')
   })
 
   it('SetupView_clearsTheTypedSecretsWhenLeavingTheWizard', async () => {
     installFakeApi({ 'GET /api/config': emptySnapshot })
     const wrapper = mount(SetupView)
     await flushPromises()
-    await fill(wrapper, 'field-arrApiKey', 'key')
+    await fill(wrapper, 'field-clientPassword', 'key')
 
     wrapper.unmount()
 
-    expect(useSetup().form.arrApiKey).toBe('')
-  })
-
-  it('SetupView_addAnotherServiceClearsTheFormAndTheSecondSaveWritesItsOwnItem', async () => {
-    const calls = installFakeApi({
-      'GET /api/config': emptySnapshot,
-      'POST /api/setup/test': okTest,
-      'PUT /api/config/lists/{list}/{id}': emptySnapshot,
-    })
-    const wrapper = mount(SetupView)
-    await flushPromises()
-    await fill(wrapper, 'field-arrUrl', 'http://radarr:7878')
-    await wrapper.get('[data-testid="test"]').trigger('click')
-    await flushPromises()
-    await wrapper.get('[data-testid="save"]').trigger('click')
-    await flushPromises()
-
-    await wrapper.get('[data-testid="add-another"]').trigger('click')
-
-    const gotUrl = (wrapper.get('[data-testid="field-arrUrl"]').element as HTMLInputElement).value
-    expect(gotUrl).toBe('')
-    await fill(wrapper, 'field-arrKind', 'sonarr')
-    await fill(wrapper, 'field-arrUrl', 'http://sonarr:8989')
-    await wrapper.get('[data-testid="test"]').trigger('click')
-    await flushPromises()
-    await wrapper.get('[data-testid="save"]').trigger('click')
-    await flushPromises()
-    const gotPaths = calls.filter((call) => call.method === 'PUT').map((call) => call.path)
-    expect(gotPaths).toEqual([
-      '/api/config/lists/radarr/http%3A%2F%2Fradarr%3A7878',
-      '/api/config/lists/sonarr/http%3A%2F%2Fsonarr%3A8989',
-    ])
+    expect(useSetup().form.clientPassword).toBe('')
   })
 })
 
@@ -492,12 +442,6 @@ const indexerRoutes = (snapshot: ConfigSnapshot) => ({
 })
 
 async function goToProviderStep(wrapper: ReturnType<typeof mount>) {
-  await fill(wrapper, 'field-arrUrl', 'http://radarr:7878')
-  await wrapper.get('[data-testid="test"]').trigger('click')
-  await flushPromises()
-  await wrapper.get('[data-testid="save"]').trigger('click')
-  await flushPromises()
-  await wrapper.get('[data-testid="continue"]').trigger('click')
   await fill(wrapper, 'field-clientUrl', 'http://qbittorrent:8080')
   await wrapper.get('[data-testid="test"]').trigger('click')
   await flushPromises()
@@ -516,14 +460,14 @@ describe('SetupView indexers step', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
-  it('SetupView_indexersStepIsTheFifthAndLastStepWithOneHelpSentencePerField', async () => {
+  it('SetupView_indexersStepIsTheFourthAndLastStepWithOneHelpSentencePerField', async () => {
     installFakeApi(indexerRoutes(emptySnapshot))
     const wrapper = mount(SetupView)
     await flushPromises()
 
     await goToIndexersStep(wrapper)
 
-    expect(wrapper.get('[data-testid="step-indicator"]').text()).toContain('5')
+    expect(wrapper.get('[data-testid="step-indicator"]').text()).toContain('4')
     const gotHelps = wrapper.findAll(
       '[data-testid^="help-indexer"], [data-testid="help-healthApiUrl"]',
     )

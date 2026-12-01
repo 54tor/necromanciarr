@@ -20,7 +20,6 @@ const verifyResult = {
   partial_pack: 0,
   conflicts: 2,
   proposals_created: 6,
-  unidentified_files: 0,
   candidates_created: 0,
   candidates_updated: 0,
   candidates_unchanged: 0,

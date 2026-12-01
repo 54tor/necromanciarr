@@ -34,9 +34,9 @@ describe('schéma de configuration', () => {
   it("donne à l'URL une aide propre aux services et une autre aux indexeurs", () => {
     const urlHelpOf = (list: string) =>
       ELEMENT_SCHEMAS[list]!.find((spec) => spec.name === 'url')?.helpKey
-    const valeurObtenue = ['radarr', 'sonarr', 'torrentClients', 'torznab'].map(urlHelpOf)
+    const valeurObtenue = ['torrentClients', 'torznab'].map(urlHelpOf)
 
-    expect(valeurObtenue).toEqual(['serviceUrl', 'serviceUrl', 'serviceUrl', 'indexerUrl'])
+    expect(valeurObtenue).toEqual(['serviceUrl', 'indexerUrl'])
     expect(fr.config.help.serviceUrl).toContain('/proxy/')
     expect(en.config.help.serviceUrl).toContain('/proxy/')
     expect(fr.config.help.indexerUrl).toContain('sans requête')
@@ -101,13 +101,13 @@ describe('nsToDuration', () => {
 
 describe('itemIdDeriver', () => {
   const derive = (rawUrl: string) => {
-    const fields = addFields('radarr')
+    const fields = addFields('torrentClients')
     fields.find((field) => field.name === 'url')!.text = rawUrl
-    return itemIdDeriver('radarr')!(fields)
+    return itemIdDeriver('torrentClients')!(fields)
   }
 
   it.each([
-    ['HTTP://Radarr.Example.com:80/x?apikey=k', 'http://radarr.example.com'],
+    ['HTTP://Qbittorrent.Example.com:80/x?apikey=k', 'http://qbittorrent.example.com'],
     ['https://example.com:443', 'https://example.com'],
     ['https://example.com:8443/path', 'https://example.com:8443'],
     ['http://alice:pw@example.com:7878', 'http://example.com:7878'],

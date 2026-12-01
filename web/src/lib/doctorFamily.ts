@@ -13,7 +13,7 @@ export type DoctorFamily = (typeof DOCTOR_FAMILIES)[number]
 /** Préfixes d'identifiant de contrôle par famille ; le premier qui correspond l'emporte. */
 const FAMILY_PREFIXES: Readonly<Record<Exclude<DoctorFamily, 'other'>, readonly string[]>> = {
   configuration: ['config', 'auth', 'path-mappings'],
-  services: ['arr:', 'qbit'],
+  services: ['qbit'],
   storage: ['library-roots', 'link', 'dedupe'],
   sources: ['library-api', 'provider', 'cross-seed', 'source', 'torznab'],
   volumes: ['fs-providers', 'volume', 'sftp'],

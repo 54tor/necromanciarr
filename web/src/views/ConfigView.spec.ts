@@ -13,9 +13,9 @@ vi.mock('vue-sonner', () => ({
   },
 }))
 
-const RADARR_ID = 'http://radarr.example.com:7878'
-const ENCODED_RADARR_ID = 'http%3A%2F%2Fradarr.example.com%3A7878'
-const ORPHAN_ID = 'http://gone.example.com:7878'
+const CLIENT_ID = 'http://qbittorrent.example.com:8080'
+const ENCODED_CLIENT_ID = 'http%3A%2F%2Fqbittorrent.example.com%3A8080'
+const ORPHAN_ID = 'http://gone.example.com:8080'
 
 function configSnapshot(overrides: Partial<ConfigSnapshot> = {}): ConfigSnapshot {
   return {
@@ -32,10 +32,10 @@ function configSnapshot(overrides: Partial<ConfigSnapshot> = {}): ConfigSnapshot
       prowlarr: { value: null, origin: 'default', locked: false, secret: true, set: false },
     },
     lists: {
-      radarr: [
+      torrentClients: [
         {
-          itemId: RADARR_ID,
-          element: { user: 'films', url: RADARR_ID, apiKey: null, password: null, proxyKey: null },
+          itemId: CLIENT_ID,
+          element: { user: 'films', url: CLIENT_ID, password: null, proxyKey: null },
           origin: 'override',
           drift: true,
         },
@@ -95,7 +95,7 @@ describe('ConfigView', () => {
     expect(originOf('listen')).toBe('Valeur par défaut')
     expect(originOf('linkType')).toBe('cross-seed')
     expect(originOf('language')).toBe('Surcharge')
-    expect(originOf(`radarr:${RADARR_ID}`)).toBe('Surcharge')
+    expect(originOf(`torrentClients:${CLIENT_ID}`)).toBe('Surcharge')
     expect(originOf('linkDirs:/data/a')).toBe('cross-seed')
     expect(originOf('linkDirs:/data/b')).toBe('Ajout')
   })
@@ -125,15 +125,15 @@ describe('ConfigView', () => {
       'PUT /api/config/lists/{list}/{itemId}': configSnapshot(),
     })
 
-    await wrapper.get(`[data-testid="edit-item-radarr-${RADARR_ID}"]`).trigger('click')
+    await wrapper.get(`[data-testid="edit-item-torrentClients-${CLIENT_ID}"]`).trigger('click')
     await flushPromises()
-    const secretInput = bodyElement<HTMLInputElement>('config-field-apiKey')
+    const secretInput = bodyElement<HTMLInputElement>('config-field-password')
     expect(secretInput?.dataset.masked).toBe('true')
     expect(secretInput?.value).toBe('')
-    expect(bodyElement('config-field-apiKey-state')?.textContent).toContain('Défini')
+    expect(bodyElement('config-field-password-state')?.textContent).toContain('Défini')
     const urlInput = bodyElement<HTMLInputElement>('config-field-url')
     expect(urlInput?.type).toBe('text')
-    expect(urlInput?.value).toBe(RADARR_ID)
+    expect(urlInput?.value).toBe(CLIENT_ID)
     expect(bodyElement<HTMLInputElement>('config-field-proxyKey')?.dataset.masked).toBe('true')
     const nameInput = bodyElement<HTMLInputElement>('config-field-user')!
     expect(nameInput.value).toBe('films')
@@ -143,8 +143,10 @@ describe('ConfigView', () => {
 
     const [written] = writeCalls(calls)
     expect(written?.method).toBe('PUT')
-    expect(written?.path).toBe(`/api/config/lists/radarr/${ENCODED_RADARR_ID}`)
-    expect(written?.body).toEqual({ element: { url: RADARR_ID, user: 'films-4k' } })
+    expect(written?.path).toBe(`/api/config/lists/torrentClients/${ENCODED_CLIENT_ID}`)
+    expect(written?.body).toEqual({
+      element: { readOnly: false, url: CLIENT_ID, user: 'films-4k' },
+    })
   })
 
   describe('annonces de tracker', () => {
@@ -358,22 +360,28 @@ describe('ConfigView', () => {
 
   it('ConfigView signale un élément orphelin', async () => {
     const { wrapper, calls } = await mountView({
-      'GET /api/config': configSnapshot({ orphans: [{ List: 'radarr', ItemID: ORPHAN_ID }] }),
+      'GET /api/config': configSnapshot({
+        orphans: [{ List: 'torrentClients', ItemID: ORPHAN_ID }],
+      }),
       'POST /api/config/lists/{list}/{itemId}/unset': configSnapshot(),
     })
 
-    const orphanRow = wrapper.get(`tr[data-row-key="radarr:${ORPHAN_ID}"]`)
+    const orphanRow = wrapper.get(`tr[data-row-key="torrentClients:${ORPHAN_ID}"]`)
     expect(orphanRow.get('[data-testid="config-orphan"]').text()).toBe('Orphelin')
     expect(
-      wrapper.get(`tr[data-row-key="radarr:${RADARR_ID}"] [data-testid="config-drift"]`).text(),
+      wrapper
+        .get(`tr[data-row-key="torrentClients:${CLIENT_ID}"] [data-testid="config-drift"]`)
+        .text(),
     ).toBe('Dérive')
 
-    await orphanRow.get(`[data-testid="delete-orphan-radarr-${ORPHAN_ID}"]`).trigger('click')
+    await orphanRow
+      .get(`[data-testid="delete-orphan-torrentClients-${ORPHAN_ID}"]`)
+      .trigger('click')
     await flushPromises()
     await clickInBody('confirm-dialog-confirm')
 
     expect(writeCalls(calls).map((call) => `${call.method} ${call.path}`)).toEqual([
-      'POST /api/config/lists/radarr/http%3A%2F%2Fgone.example.com%3A7878/unset',
+      'POST /api/config/lists/torrentClients/http%3A%2F%2Fgone.example.com%3A8080/unset',
     ])
   })
 
@@ -385,13 +393,13 @@ describe('ConfigView', () => {
     })
     expect(wrapper.find('[data-testid="unset-item-linkDirs-/data/a"]').exists()).toBe(false)
 
-    await wrapper.get(`[data-testid="unset-item-radarr-${RADARR_ID}"]`).trigger('click')
+    await wrapper.get(`[data-testid="unset-item-torrentClients-${CLIENT_ID}"]`).trigger('click')
     await flushPromises()
     await wrapper.get('[data-testid="unset-setting-language"]').trigger('click')
     await flushPromises()
 
     expect(writeCalls(calls).map((call) => `${call.method} ${call.path}`)).toEqual([
-      `POST /api/config/lists/radarr/${ENCODED_RADARR_ID}/unset`,
+      `POST /api/config/lists/torrentClients/${ENCODED_CLIENT_ID}/unset`,
       'DELETE /api/config/settings/language',
     ])
   })
@@ -413,9 +421,9 @@ describe('ConfigView', () => {
     }
 
     it('ConfigView rend la valeur cross-seed quand on supprime une surcharge', async () => {
-      const { description, writes } = await removeItem('radarr', RADARR_ID)
+      const { description, writes } = await removeItem('torrentClients', CLIENT_ID)
 
-      expect(writes).toEqual([`POST /api/config/lists/radarr/${ENCODED_RADARR_ID}/unset`])
+      expect(writes).toEqual([`POST /api/config/lists/torrentClients/${ENCODED_CLIENT_ID}/unset`])
       expect(description).toContain('valeur cross-seed')
     })
 
@@ -478,7 +486,7 @@ describe('ConfigView', () => {
   })
 
   it('ConfigView garde le dialogue ouvert et montre la raison du refus', async () => {
-    const refusalDetail = 'configuration refused: radarr: missing apiKey'
+    const refusalDetail = 'configuration refused: torrentClients: missing url'
     let refusesTheWrite = true
     const { wrapper } = await mountView({
       'GET /api/config': configSnapshot(),
@@ -641,23 +649,23 @@ describe('ConfigView', () => {
 
     it("ConfigView déduit l'identifiant de l'URL saisie tant qu'il n'est pas modifié", async () => {
       const { wrapper } = await mountView({
-        'GET /api/config': configSnapshot({ lists: { radarr: [] } }),
+        'GET /api/config': configSnapshot({ lists: { torrentClients: [] } }),
       })
-      await wrapper.get('[data-testid="add-item-radarr"]').trigger('click')
+      await wrapper.get('[data-testid="add-item-torrentClients"]').trigger('click')
       await flushPromises()
 
       await setField(
         'config-field-url',
-        'HTTP://alice:dummy@Radarr.example.com:80/api?apikey=dummy',
+        'HTTP://alice:dummy@Qbittorrent.example.com:80/api?apikey=dummy',
       )
       expect(bodyElement<HTMLInputElement>('config-item-id')?.value).toBe(
-        'http://radarr.example.com',
+        'http://qbittorrent.example.com',
       )
 
-      await setField('config-item-id', 'http://radarr.example.com:7878#2')
-      await setField('config-field-url', 'http://other.example.com:7878')
+      await setField('config-item-id', 'http://qbittorrent.example.com:8080#2')
+      await setField('config-field-url', 'http://other.example.com:8080')
       expect(bodyElement<HTMLInputElement>('config-item-id')?.value).toBe(
-        'http://radarr.example.com:7878#2',
+        'http://qbittorrent.example.com:8080#2',
       )
     })
 
@@ -762,14 +770,14 @@ describe('ConfigView', () => {
   it("ConfigView affiche l'URL d'un élément en clair dans la liste", async () => {
     const { wrapper } = await mountView({ 'GET /api/config': configSnapshot() })
 
-    const valeurObtenue = wrapper.get(`tr[data-row-key="radarr:${RADARR_ID}"]`).text()
+    const valeurObtenue = wrapper.get(`tr[data-row-key="torrentClients:${CLIENT_ID}"]`).text()
 
-    expect(valeurObtenue).toContain(RADARR_ID)
+    expect(valeurObtenue).toContain(CLIENT_ID)
   })
 
   it("ConfigView explique le segment {proxyKey} dans l'aide de l'URL", async () => {
     const { wrapper } = await mountView({ 'GET /api/config': configSnapshot() })
-    await wrapper.get(`[data-testid="edit-item-radarr-${RADARR_ID}"]`).trigger('click')
+    await wrapper.get(`[data-testid="edit-item-torrentClients-${CLIENT_ID}"]`).trigger('click')
     await flushPromises()
 
     const valeurObtenue = document.body.textContent
@@ -811,9 +819,9 @@ describe('ConfigView', () => {
 
   it('ConfigView efface la saisie, secrets compris, quand le dialogue est annulé', async () => {
     const { wrapper } = await mountView({ 'GET /api/config': configSnapshot() })
-    await wrapper.get(`[data-testid="edit-item-radarr-${RADARR_ID}"]`).trigger('click')
+    await wrapper.get(`[data-testid="edit-item-torrentClients-${CLIENT_ID}"]`).trigger('click')
     await flushPromises()
-    const secretInput = bodyElement<HTMLInputElement>('config-field-apiKey')!
+    const secretInput = bodyElement<HTMLInputElement>('config-field-password')!
     secretInput.value = 'dummy-secret-value'
     secretInput.dispatchEvent(new Event('input'))
     await flushPromises()
@@ -833,6 +841,6 @@ describe('ConfigView', () => {
 
     expect(wrapper.text()).toContain('Aucun réglage.')
     expect(wrapper.text()).toContain('Aucun élément.')
-    expect(wrapper.find('[data-testid="add-item-radarr"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="add-item-torrentClients"]').exists()).toBe(true)
   })
 })

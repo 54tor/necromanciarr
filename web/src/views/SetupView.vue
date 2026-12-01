@@ -9,9 +9,6 @@ import { cn } from '@/lib/utils'
 import { navigate } from '@/router'
 
 type FormKey =
-  | 'arrKind'
-  | 'arrUrl'
-  | 'arrApiKey'
   | 'clientUrl'
   | 'clientUsername'
   | 'clientPassword'
@@ -29,25 +26,18 @@ type FormKey =
 
 interface FieldDefinition {
   name: FormKey
-  control: 'text' | 'password' | 'textarea' | 'select'
+  control: 'text' | 'password' | 'textarea'
   placeholder?: string
 }
 
 const DOCKER_RESTART_COMMAND = 'docker restart necromanciarr'
 const BINARY_RESTART_COMMAND = 'necromanciarr serve'
-const ARR_KINDS = ['radarr', 'sonarr'] as const
-const ARR_PLACEHOLDERS = { radarr: 'http://radarr:7878', sonarr: 'http://sonarr:8989' }
 const TEXTAREA_CLASS = cn(FIELD_CLASS, 'h-auto min-h-20 py-2 font-mono')
 
 const setup = useSetup()
 const { form } = setup
 
 const FIELDS: Record<SetupStepId, () => FieldDefinition[]> = {
-  arr: () => [
-    { name: 'arrKind', control: 'select' },
-    { name: 'arrUrl', control: 'text', placeholder: ARR_PLACEHOLDERS[form.arrKind] },
-    { name: 'arrApiKey', control: 'password' },
-  ],
   torrentClient: () => [
     { name: 'clientUrl', control: 'text', placeholder: 'http://qbittorrent:8080' },
     { name: 'clientUsername', control: 'text' },
@@ -85,11 +75,7 @@ const resultTone = computed(() => {
   return status === 'ok' || status === 'warn' ? status : 'fail'
 })
 
-const isRepeatable = computed(() => ['arr', 'indexers'].includes(setup.currentStep.value))
-
-const addAnotherLabelKey = computed(() =>
-  setup.currentStep.value === 'indexers' ? 'setup.addAnotherIndexer' : 'setup.addAnother',
-)
+const isRepeatable = computed(() => setup.currentStep.value === 'indexers')
 
 function skipSetup(): void {
   setup.skip()
@@ -144,16 +130,8 @@ onUnmounted(setup.clearSecrets)
       <div class="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr))]">
         <label v-for="field in fields" :key="field.name" class="grid content-start gap-1 text-sm">
           <span class="font-medium">{{ t(`setup.fields.${field.name}`) }}</span>
-          <select
-            v-if="field.control === 'select'"
-            v-model="form[field.name]"
-            :data-testid="`field-${field.name}`"
-            :class="FIELD_CLASS"
-          >
-            <option v-for="kind in ARR_KINDS" :key="kind" :value="kind">{{ kind }}</option>
-          </select>
           <textarea
-            v-else-if="field.control === 'textarea'"
+            v-if="field.control === 'textarea'"
             v-model="form[field.name]"
             :data-testid="`field-${field.name}`"
             :placeholder="field.placeholder"
@@ -220,7 +198,7 @@ onUnmounted(setup.clearSecrets)
             data-testid="add-another"
             @click="setup.addAnotherItem"
           >
-            {{ t(addAnotherLabelKey) }}
+            {{ t('setup.addAnotherIndexer') }}
           </Button>
         </template>
         <Button

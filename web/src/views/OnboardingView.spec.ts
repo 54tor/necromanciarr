@@ -39,14 +39,11 @@ describe('OnboardingView', () => {
   it('OnboardingView_groupsChecksByFamily', async () => {
     const report: DoctorReport = {
       worst: 'ok',
-      checks: [
-        'qbittorrent',
-        'config-dir',
-        'arr:radarr:0',
-        'fs-providers',
-        'library-roots',
-        'zzz',
-      ].map((id) => ({ ...okReport.checks[0]!, id, title: `Titre ${id}` })),
+      checks: ['qbittorrent', 'config-dir', 'fs-providers', 'library-roots', 'zzz'].map((id) => ({
+        ...okReport.checks[0]!,
+        id,
+        title: `Titre ${id}`,
+      })),
     }
     installFakeApi({ 'POST /api/doctor/run': report, 'GET /api/status': busyStatus })
 
@@ -59,7 +56,7 @@ describe('OnboardingView', () => {
     }))
     expect(gotFamilies).toEqual([
       { caption: 'Configuration', rows: ['config-dir'] },
-      { caption: 'Services', rows: ['qbittorrent', 'arr:radarr:0'] },
+      { caption: 'Services', rows: ['qbittorrent'] },
       { caption: 'Stockage', rows: ['library-roots'] },
       { caption: 'Volumes', rows: ['fs-providers'] },
       { caption: 'Autres', rows: ['zzz'] },

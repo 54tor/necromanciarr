@@ -67,9 +67,9 @@ async function actionsRenderedBy(view: Component): Promise<Set<string>> {
         language: { value: 'fr', origin: 'override', locked: false, secret: false, set: true },
       },
       lists: {
-        radarr: [
+        torrentClients: [
           {
-            itemId: 'http://radarr.example.com:7878',
+            itemId: 'http://qbittorrent.example.com:8080',
             element: { name: 'films' },
             origin: 'override',
             drift: false,

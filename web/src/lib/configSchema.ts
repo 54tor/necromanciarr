@@ -46,14 +46,6 @@ const select = (name: string, options: readonly string[]): FieldSpec => ({
 const withHelp = (spec: FieldSpec, helpKey: string): FieldSpec => ({ ...spec, helpKey })
 const serviceUrl = withHelp(text('url'), 'serviceUrl')
 
-const ARR_FIELDS: readonly FieldSpec[] = [
-  serviceUrl,
-  text('apiKey', true),
-  text('user'),
-  text('password', true),
-  text('proxyKey', true),
-]
-
 const rcloneOnly = { field: 'type', values: ['rclone'] }
 const sftpOnly = { field: 'type', values: ['sftp'] }
 const onlyWhen = (spec: FieldSpec, showWhen: FieldSpec['showWhen']): FieldSpec => ({
@@ -63,8 +55,6 @@ const onlyWhen = (spec: FieldSpec, showWhen: FieldSpec['showWhen']): FieldSpec =
 
 /** Champs de chaque élément de liste (formes lues par les analyseurs côté Go). */
 export const ELEMENT_SCHEMAS: Readonly<Record<string, readonly FieldSpec[]>> = {
-  radarr: ARR_FIELDS,
-  sonarr: ARR_FIELDS,
   torrentClients: [
     select('type', ['qbittorrent']),
     boolean('readOnly'),

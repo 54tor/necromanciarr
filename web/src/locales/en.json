@@ -330,7 +330,6 @@
       "candidates_created": "candidates created",
       "candidates_updated": "updated",
       "candidates_stale": "stale",
-      "unidentified_files": "unidentified files",
       "verified": "complete",
       "partial_annex": "partial (annexes)",
       "partial_pack": "partial packs",
@@ -757,8 +756,6 @@
       "list": "List"
     },
     "lists": {
-      "radarr": "Radarr",
-      "sonarr": "Sonarr",
       "torrentClients": "Torrent clients",
       "linkDirs": "Link directories",
       "trackers": "Trackers",
@@ -876,7 +873,7 @@
       "prowlarr": "Prowlarr native API URL, key included.",
       "publicUrl": "HTTPS address users reach, without a path (https://necromanciarr.example.com): it pins WebAuthn and the Secure cookie.",
       "seedTags": "One tag per line.",
-      "serviceUrl": "Address in clear, without credentials or query: the keys, user and password have their own fields. Behind a keyed proxy, write {'{'}proxyKey{'}'} right after /proxy/ (http://host:7476/proxy/{'{'}proxyKey{'}'}/radarr) and enter the key in “Proxy key”.",
+      "serviceUrl": "Address in clear, without credentials or query: the keys, user and password have their own fields. Behind a keyed proxy, write {'{'}proxyKey{'}'} right after /proxy/ (http://host:7476/proxy/{'{'}proxyKey{'}'}/qbittorrent) and enter the key in “Proxy key”.",
       "sourceOrder": "One source per line: provider, then torznab:name.",
       "target": "rclone remote and sub-path: remote:path.",
       "timeout": "Duration: 500ms, 30s, 10m, 2h."
@@ -885,16 +882,12 @@
   "setup": {
     "stepOf": "Step {current} of {total}",
     "steps": {
-      "arr": "Radarr or Sonarr",
       "torrentClient": "qBittorrent client",
       "folders": "Folders",
       "provider": "Provider and trackers",
       "indexers": "Indexers (optional)"
     },
     "fields": {
-      "arrKind": "Service",
-      "arrUrl": "Address",
-      "arrApiKey": "API key",
       "clientUrl": "Address",
       "clientUsername": "User",
       "clientPassword": "Password",
@@ -911,9 +904,6 @@
       "healthApiUrl": "Prowlarr API URL (diagnostic only)"
     },
     "help": {
-      "arrKind": "The service to connect. After saving, “Add another service” lets you configure the other one.",
-      "arrUrl": "Address of the service as Necromanciarr reaches it, for example from another container.",
-      "arrApiKey": "API key shown in the service settings, General section.",
       "clientUrl": "Address of the qBittorrent web interface.",
       "clientUsername": "Leave empty if the web interface needs no login.",
       "clientPassword": "Web interface password; it is sealed in the database.",
@@ -930,7 +920,6 @@
       "healthApiUrl": "Optional: Prowlarr API address with ?apikey=…, read only by the diagnostic, never used to search."
     },
     "continue": "Continue",
-    "addAnother": "Add another service",
     "addAnotherIndexer": "Add another indexer",
     "test": "Test",
     "save": "Save",

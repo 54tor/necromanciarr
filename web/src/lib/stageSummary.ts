@@ -10,7 +10,7 @@ export interface SummaryLine {
 /** Compteurs du résultat propres à chaque étape, dans l'ordre d'affichage. */
 const STAGE_COUNTERS: Readonly<Record<StageName, readonly (keyof StageResult)[]>> = {
   scan: ['processed', 'skipped', 'failed'],
-  match: ['candidates_created', 'candidates_updated', 'candidates_stale', 'unidentified_files'],
+  match: ['candidates_created', 'candidates_updated', 'candidates_stale'],
   verify: ['verified', 'partial_annex', 'partial_pack', 'conflicts', 'proposals_created'],
   link: ['linked', 'failed'],
   seed: ['seeded', 'seeded_paused_incomplete', 'failed'],

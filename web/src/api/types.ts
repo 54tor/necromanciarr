@@ -206,8 +206,6 @@ export interface StageResult {
   reasons?: Record<string, number>
   /** Libellés traduits des motifs, dans la langue du serveur. */
   reason_labels?: Record<string, string>
-  unidentified_files: number
-  unidentified_samples?: string[]
   candidates_created: number
   candidates_updated: number
   candidates_unchanged: number
@@ -248,7 +246,7 @@ export interface DoctorReport {
 
 /** Valeur saisie dans l'assistant, testée avant d'être enregistrée. */
 export interface SetupCandidate {
-  kind: 'radarr' | 'sonarr' | 'qbittorrent' | 'torznab'
+  kind: 'qbittorrent' | 'torznab'
   /** Nom de l'indexeur, pour `torznab` seulement. */
   name?: string
   url: string

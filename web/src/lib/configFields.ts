@@ -8,8 +8,6 @@ import {
 
 /** Listes éditables, dans l'ordre d'affichage (celui de config.ListNames côté Go). */
 export const CONFIG_LISTS = [
-  'radarr',
-  'sonarr',
   'torrentClients',
   'linkDirs',
   'trackers',
@@ -19,8 +17,6 @@ export const CONFIG_LISTS = [
 
 /** Clé de l'aide sur l'identifiant d'élément, par liste : `config.idHint.<convention>`. */
 const ID_CONVENTIONS: Readonly<Record<string, string>> = {
-  radarr: 'url',
-  sonarr: 'url',
   torznab: 'url',
   torrentClients: 'url',
   linkDirs: 'path',
