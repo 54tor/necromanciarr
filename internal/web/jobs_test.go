@@ -244,21 +244,33 @@ func TestJobExposesTheLatestProgressWhileRunning(t *testing.T) {
 }
 
 func TestJobKeepsItsLastProgressWhenFinished(t *testing.T) {
-	runner := newTestRunner(t)
-	valeurAttendue := progress.Snapshot{Done: 3, Total: 3, Processed: 3}
-	started, err := runner.start("run", func(ctx context.Context) (any, error) {
-		progress.Report(ctx, valeurAttendue)
-		return nil, errors.New("boom")
-	})
-	if err != nil {
-		t.Fatal(err)
+	cases := []struct {
+		name       string
+		stageError error
+		finalState JobState
+	}{
+		{name: "done", stageError: nil, finalState: JobDone},
+		{name: "failed", stageError: errors.New("boom"), finalState: JobFailed},
 	}
-	runner.group.Wait()
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			runner := newTestRunner(t)
+			valeurAttendue := progress.Snapshot{Done: 3, Total: 3, Processed: 3}
+			started, err := runner.start("run", func(ctx context.Context) (any, error) {
+				progress.Report(ctx, valeurAttendue)
+				return nil, testCase.stageError
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			runner.group.Wait()
 
-	job, _ := runner.get(started.ID)
+			job, _ := runner.get(started.ID)
 
-	if job.State != JobFailed || job.Progress == nil || *job.Progress != valeurAttendue {
-		t.Fatalf("valeurObtenue %+v %+v, valeurAttendue failed with %+v", job.State, job.Progress, valeurAttendue)
+			if job.State != testCase.finalState || job.Progress == nil || *job.Progress != valeurAttendue {
+				t.Fatalf("valeurObtenue %+v %+v, valeurAttendue %s with %+v", job.State, job.Progress, testCase.finalState, valeurAttendue)
+			}
+		})
 	}
 }
 
