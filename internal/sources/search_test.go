@@ -96,11 +96,8 @@ func movieCaps() torznab.Caps {
 	}
 }
 
-// movieCategories et tvCategories sont les catégories films et séries de movieCaps et tvCaps.
-var (
-	movieCategories = []int{2000, 2040}
-	tvCategories    = []int{5000, 5040}
-)
+// movieCategories sont les catégories films de movieCaps.
+var movieCategories = []int{2000, 2040}
 
 func tvCaps() torznab.Caps {
 	return torznab.Caps{

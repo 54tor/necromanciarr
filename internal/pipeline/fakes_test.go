@@ -5,7 +5,6 @@ import (
 	"errors"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -72,21 +71,6 @@ func hasAnySize(release libraryprovider.Release, sizes []int64) bool {
 		}
 	}
 	return false
-}
-
-var errFakeNoRule = errors.New("fake mapper: no rule")
-
-// prefixMapper traduit la vue du client (clientPrefix) vers la nôtre (localPrefix).
-type prefixMapper struct {
-	localPrefix, clientPrefix string
-}
-
-func (mapper prefixMapper) Reverse(original string) (string, error) {
-	rest, found := strings.CutPrefix(original, mapper.clientPrefix)
-	if !found {
-		return "", errFakeNoRule
-	}
-	return mapper.localPrefix + rest, nil
 }
 
 func release(infohash, tracker string, tmdbID int, sizes ...int64) libraryprovider.Release {
