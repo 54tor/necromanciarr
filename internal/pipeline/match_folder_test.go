@@ -24,7 +24,7 @@ func TestMatch_sendsOneSizeOnlyQueryPerDistinctSize(t *testing.T) {
 		t.Fatalf("valeurObtenue %d queries, valeurAttendue %d", len(provider.queries), len(valeurAttendue))
 	}
 	for queryIndex, query := range provider.queries {
-		if query.TMDBID != 0 || query.TVDBID != 0 || !slices.Equal(query.Sizes, valeurAttendue[queryIndex]) {
+		if query.TMDBID != 0 || query.TVDBID != 0 || query.IMDBID != "" || query.Text != "" || query.Tracker != "" || !slices.Equal(query.Sizes, valeurAttendue[queryIndex]) {
 			t.Fatalf("valeurObtenue query %+v, valeurAttendue sizes %v and no id", query, valeurAttendue[queryIndex])
 		}
 	}

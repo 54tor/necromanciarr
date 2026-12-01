@@ -153,7 +153,8 @@ func TestMatchStage_createsCandidatesForExactSizeOnly(t *testing.T) {
 		t.Fatalf("gotValue %+v / %+v", byHash, gotResult)
 	}
 	expectedSizes := [][]int64{{100}, {300}}
-	if !slices.EqualFunc(querySizes(provider), expectedSizes, slices.Equal[[]int64]) || provider.queries[0].TMDBID != 0 || provider.queries[0].TVDBID != 0 {
+	if !slices.EqualFunc(querySizes(provider), expectedSizes, slices.Equal[[]int64]) || provider.queries[0].TMDBID != 0 || provider.queries[0].TVDBID != 0 ||
+		provider.queries[0].IMDBID != "" || provider.queries[0].Text != "" || provider.queries[0].Tracker != "" {
 		t.Fatalf("gotValue queries %+v, expectedValue one size-only query per size %v", provider.queries, expectedSizes)
 	}
 	files, err := mediaStore.ListCandidateFiles(context.Background(), byHash[hashA].ID)
