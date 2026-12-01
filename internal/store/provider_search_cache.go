@@ -37,7 +37,7 @@ var defaultProviderSearchCacheLimits = providerSearchCacheLimits{
 	evictionBatch: providerSearchCacheEvictionBatch,
 }
 
-// ErrProviderSearchCacheTooLarge : la réponse dépasse ProviderSearchCacheMaxItemsBytes ; rien n'est écrit, l'appelant l'ignore.
+// ErrProviderSearchCacheTooLarge : la réponse dépasse ProviderSearchCacheMaxItemsBytes ; elle n'est pas écrite et l'ancienne ligne de la clé est retirée.
 var ErrProviderSearchCacheTooLarge = errors.New("store: provider search cache answer is too large")
 
 // GetProviderSearchCache rend la réponse en cache de la requête (found faux si absente ou expirée à now).
@@ -59,9 +59,17 @@ func (openedStore *Store) PutProviderSearchCache(ctx context.Context, queryKey s
 	return openedStore.putProviderSearchCache(ctx, queryKey, items, now, defaultProviderSearchCacheLimits)
 }
 
+// DeleteProviderSearchCache retire la réponse en cache de queryKey, pour ne pas servir une réponse dépassée.
+func (openedStore *Store) DeleteProviderSearchCache(ctx context.Context, queryKey string) error {
+	if _, err := openedStore.database.ExecContext(ctx, `DELETE FROM provider_search_cache WHERE query_key = ?`, queryKey); err != nil {
+		return fmt.Errorf("delete provider search cache: %w", err)
+	}
+	return nil
+}
+
 func (openedStore *Store) putProviderSearchCache(ctx context.Context, queryKey string, items []byte, now time.Time, limits providerSearchCacheLimits) error {
 	if len(items) > ProviderSearchCacheMaxItemsBytes {
-		return ErrProviderSearchCacheTooLarge
+		return errors.Join(ErrProviderSearchCacheTooLarge, openedStore.DeleteProviderSearchCache(ctx, queryKey))
 	}
 	boundsDue := openedStore.providerCachePuts.Add(1)%limits.checkInterval == 0 || len(items) > providerSearchCacheLargeRowBytes
 	err := openedStore.inTransaction(ctx, func(transaction *sql.Tx) error {

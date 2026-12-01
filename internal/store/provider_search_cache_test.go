@@ -59,6 +59,42 @@ func TestProviderSearchCacheRefusesAnAnswerLargerThanTheBound(t *testing.T) {
 	}
 }
 
+func TestProviderSearchCacheTooLargeAnswerRemovesTheOldRowOfTheSameKey(t *testing.T) {
+	openedStore := openTestStore(t)
+	if err := openedStore.PutProviderSearchCache(context.Background(), "k", []byte(`[]`), providerCacheNow); err != nil {
+		t.Fatal(err)
+	}
+	oversizedAnswer := bytes.Repeat([]byte("x"), ProviderSearchCacheMaxItemsBytes+1)
+
+	err := openedStore.PutProviderSearchCache(context.Background(), "k", oversizedAnswer, providerCacheNow)
+
+	if !errors.Is(err, ErrProviderSearchCacheTooLarge) {
+		t.Fatalf("valeurObtenue %v, valeurAttendue ErrProviderSearchCacheTooLarge", err)
+	}
+	if valeurObtenue := countProviderCacheRows(t, openedStore); valeurObtenue != 0 {
+		t.Fatalf("valeurObtenue %d rows, valeurAttendue 0", valeurObtenue)
+	}
+}
+
+func TestProviderSearchCacheDeleteRemovesOnlyThatKey(t *testing.T) {
+	openedStore := openTestStore(t)
+	for _, queryKey := range []string{"kept", "removed"} {
+		if err := openedStore.PutProviderSearchCache(context.Background(), queryKey, []byte(`[]`), providerCacheNow); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := openedStore.DeleteProviderSearchCache(context.Background(), "removed"); err != nil {
+		t.Fatal(err)
+	}
+
+	_, keptFound, keptErr := openedStore.GetProviderSearchCache(context.Background(), "kept", providerCacheNow)
+	_, removedFound, removedErr := openedStore.GetProviderSearchCache(context.Background(), "removed", providerCacheNow)
+	if keptErr != nil || removedErr != nil || !keptFound || removedFound {
+		t.Fatalf("valeurObtenue kept %t removed %t (%v %v), valeurAttendue kept true removed false", keptFound, removedFound, keptErr, removedErr)
+	}
+}
+
 func TestProviderSearchCachePurgesExpiredRowsOnWrite(t *testing.T) {
 	openedStore := openTestStore(t)
 	if err := openedStore.PutProviderSearchCache(context.Background(), "old", []byte(`[]`), providerCacheNow); err != nil {
