@@ -10,6 +10,7 @@ import (
 
 	"necromanciarr/internal/arr"
 	"necromanciarr/internal/fsys"
+	"necromanciarr/internal/progress"
 	"necromanciarr/internal/store"
 )
 
@@ -47,6 +48,7 @@ func runScan(ctx context.Context, deps Deps) (Result, error) {
 		return result, err
 	}
 	for rootIndex, root := range deps.LibraryRoots {
+		reportProgress(ctx, &result, rootIndex, len(deps.LibraryRoots), filepath.Base(root))
 		err := deps.ScanRoot(ctx, root)
 		if isRemoteUnavailable(err) {
 			result.count(ReasonRemoteUnavailable, 1)
@@ -116,7 +118,7 @@ func removeVanishedFiles(ctx context.Context, deps Deps, result *Result, files [
 	removedIDs := map[int64]bool{}
 	for _, root := range deps.LibraryRoots {
 		underRoot := filesUnder(files, root)
-		vanished := vanishedFiles(readRegistryOrLocal(deps.Registry), underRoot)
+		vanished := vanishedFiles(ctx, readRegistryOrLocal(deps.Registry), underRoot)
 		if len(vanished) == 0 {
 			continue
 		}
@@ -156,9 +158,10 @@ func rootPrefix(root string) string {
 }
 
 // vanishedFiles ne retient que les fichiers dont l'absence est certaine ; toute autre erreur de lecture les garde.
-func vanishedFiles(registry *fsys.Registry, files []store.MediaFile) []store.MediaFile {
+func vanishedFiles(ctx context.Context, registry *fsys.Registry, files []store.MediaFile) []store.MediaFile {
 	var vanished []store.MediaFile
-	for _, file := range files {
+	for fileIndex, file := range files {
+		progress.Report(ctx, progress.Snapshot{Done: fileIndex, Total: len(files), Current: filepath.Base(file.Path)})
 		if isCertainlyAbsent(registry, file.Path) {
 			vanished = append(vanished, file)
 		}
@@ -192,6 +195,7 @@ func collectArrIDs(ctx context.Context, deps Deps, result *Result, files []store
 	}
 	idsByPath = map[string]store.MediaMetadata{}
 	for sourceIndex, source := range deps.ArrSources {
+		reportProgress(ctx, result, sourceIndex, len(deps.ArrSources), fmt.Sprintf("source %d", sourceIndex+1))
 		items, err := source.Items(ctx)
 		if err != nil {
 			return nil, false, fmt.Errorf("arr source %d: %w", sourceIndex, err)

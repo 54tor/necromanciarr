@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"necromanciarr/internal/fsys"
+	"necromanciarr/internal/progress"
 	"necromanciarr/internal/store"
 	"necromanciarr/internal/torrentcheck"
 )
@@ -21,6 +22,7 @@ type walker struct {
 	volume     string
 	rootVolume string
 	rootKnown  bool
+	visited    *int
 }
 
 // Scan parcourt root et enregistre chaque fichier média dans mediaStore. Si root est un lien symbolique, la cible
@@ -43,7 +45,7 @@ func Scan(ctx context.Context, root fsys.Location, registry *fsys.Registry, medi
 	rootVolume, rootKnown, volumeErr := readFS.VolumeID(resolvedRoot)
 	walk := walker{
 		ctx: ctx, readFS: readFS, mediaStore: mediaStore, volume: root.Volume,
-		rootVolume: rootVolume, rootKnown: rootKnown && volumeErr == nil,
+		rootVolume: rootVolume, rootKnown: rootKnown && volumeErr == nil, visited: new(int),
 	}
 	if !rootInfo.IsDir() {
 		return walk.visitFile(fs.FileInfoToDirEntry(rootInfo), resolvedRoot, rootPath)
@@ -109,6 +111,8 @@ func (walk walker) visitFile(entry fs.DirEntry, realPath, displayPath string) er
 	if err != nil {
 		return err
 	}
+	*walk.visited++
+	progress.Report(walk.ctx, progress.Snapshot{Done: *walk.visited, Current: entry.Name()})
 	storedPath := fsys.Location{Volume: walk.volume, Path: displayPath}.String()
 	return walk.mediaStore.UpsertMediaFile(walk.ctx, store.MediaFile{
 		Path:    storedPath,

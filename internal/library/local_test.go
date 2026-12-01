@@ -4,10 +4,12 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"necromanciarr/internal/fsys"
 	"necromanciarr/internal/fsys/fsystest"
+	"necromanciarr/internal/progress"
 	"necromanciarr/internal/store"
 )
 
@@ -155,5 +157,25 @@ func TestScan_doesNotFollowSymlinksOutOfTheLibrary(t *testing.T) {
 	gotFiles, _ := testStore.ListMediaFiles(context.Background())
 	if len(gotFiles) != 1 || gotFiles[0].Path != filepath.Join(root, "Inside.mkv") {
 		t.Fatalf("valeurAttendue only Inside.mkv, valeurObtenue %+v", gotFiles)
+	}
+}
+
+func TestScan_reportsTheCountOfVisitedMediaFilesWithoutATotal(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "a/one.mkv"), "x")
+	writeFile(t, filepath.Join(root, "a/notes.txt"), "x")
+	writeFile(t, filepath.Join(root, "b/two.mkv"), "x")
+	var valeurObtenue []progress.Snapshot
+	ctx := progress.WithReporter(context.Background(), func(snapshot progress.Snapshot) {
+		valeurObtenue = append(valeurObtenue, snapshot)
+	})
+
+	if err := scanLocal(t, ctx, root, openTestStore(t)); err != nil {
+		t.Fatal(err)
+	}
+
+	valeurAttendue := []progress.Snapshot{{Done: 1, Current: "one.mkv"}, {Done: 2, Current: "two.mkv"}}
+	if !slices.Equal(valeurObtenue, valeurAttendue) {
+		t.Fatalf("valeurObtenue %+v, valeurAttendue %+v", valeurObtenue, valeurAttendue)
 	}
 }

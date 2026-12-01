@@ -2,6 +2,7 @@ package pipeline
 
 import (
 	"context"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -30,6 +31,12 @@ func TestScanReportsOneSnapshotPerFileWithTheTotal(t *testing.T) {
 	}
 
 	valeurAttendue := []progress.Snapshot{
+		{Done: 0, Total: 1, Current: filepath.Base(root)},
+		{Done: 1, Total: 0, Current: "Film.mkv"},
+		{Done: 2, Total: 0, Current: "Unknown.mkv"},
+		{Done: 0, Total: 2, Current: "Film.mkv"},
+		{Done: 1, Total: 2, Current: "Unknown.mkv"},
+		{Done: 0, Total: 1, Current: "source 1"},
 		{Done: 0, Total: 2, Current: "Film.mkv"},
 		{Done: 1, Total: 2, Processed: 1, Current: "Unknown.mkv"},
 		{Done: 2, Total: 2, Processed: 2, Skipped: 1},
@@ -77,9 +84,12 @@ func TestMatchReportsFailedSearchesInTheCounters(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	valeurAttendue := progress.Snapshot{Done: 2, Total: 2, Processed: result.Processed, Failed: 1}
-	valeurObtenue := snapshots[len(snapshots)-1]
-	if valeurObtenue != valeurAttendue || result.Failed != 1 {
-		t.Fatalf("valeurObtenue %+v, valeurAttendue %+v", valeurObtenue, valeurAttendue)
+	valeurAttendue := []progress.Snapshot{
+		{Done: 0, Total: 2, Current: "tvdb 7"},
+		{Done: 1, Total: 2, Failed: 1, Current: "tmdb 1"},
+		{Done: 2, Total: 2, Processed: 1, Failed: 1},
+	}
+	if !slices.Equal(snapshots, valeurAttendue) || result.Failed != 1 {
+		t.Fatalf("valeurObtenue %+v, valeurAttendue %+v", snapshots, valeurAttendue)
 	}
 }
