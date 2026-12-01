@@ -119,7 +119,12 @@ async function submit(): Promise<void> {
           {{ t('config.form.invalid', { field: invalidField }) }}
         </p>
         <DialogFooter>
-          <Button type="button" variant="outline" @click="open = false">
+          <Button
+            type="button"
+            variant="outline"
+            data-testid="config-form-cancel"
+            @click="open = false"
+          >
             {{ t('dialog.cancel') }}
           </Button>
           <Button type="submit" data-testid="config-form-submit" :disabled="saving">

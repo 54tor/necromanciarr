@@ -10,8 +10,16 @@ const props = defineProps<{ siblings: readonly FormField[]; path: string }>()
 const field = defineModel<FormField>('field', { required: true })
 
 const TEXTAREA_CLASS = cn(FIELD_CLASS, 'h-auto min-h-24 py-2 font-mono')
-// Un textarea n'a pas de type password : le masquage passe par text-security.
-const MASKED_TEXTAREA_CLASS = cn(TEXTAREA_CLASS, '[-webkit-text-security:disc]')
+// type=password déclenche la suggestion de mot de passe du navigateur : le masquage passe par text-security.
+const MASK_CLASS = '[-webkit-text-security:disc]'
+const MASKED_TEXTAREA_CLASS = cn(TEXTAREA_CLASS, MASK_CLASS)
+const MASKED_INPUT_CLASS = cn(FIELD_CLASS, MASK_CLASS)
+const PASSWORD_MANAGER_IGNORE = {
+  'data-1p-ignore': 'true',
+  'data-lpignore': 'true',
+  'data-bwignore': 'true',
+  'data-form-type': 'other',
+}
 const NUMERIC_KINDS = ['number', 'numbers']
 
 const isRevealed = ref(false)
@@ -24,6 +32,7 @@ const helpOf = () => {
 const testId = (suffix = '') => `config-field-${props.path}${suffix}`
 const isMasked = () => field.value.secret && !isRevealed.value
 const textareaClass = () => (isMasked() ? MASKED_TEXTAREA_CLASS : TEXTAREA_CLASS)
+const inputClass = () => (isMasked() ? MASKED_INPUT_CLASS : FIELD_CLASS)
 const secretState = () => (field.value.isSet ? t('config.secret.set') : t('config.secret.unset'))
 const hasChildren = () => field.value.kind === 'group'
 
@@ -135,22 +144,26 @@ function removeRow(rowIndex: number): void {
         :data-testid="testId()"
         :data-masked="isMasked() ? 'true' : undefined"
         :class="textareaClass()"
-        :autocomplete="field.secret ? 'new-password' : 'off'"
+        autocomplete="off"
         spellcheck="false"
+        v-bind="PASSWORD_MANAGER_IGNORE"
       />
       <input
         v-else
         v-model="field.text"
         :data-testid="testId()"
-        :type="field.secret ? 'password' : 'text'"
+        type="text"
+        :data-masked="isMasked() ? 'true' : undefined"
         :inputmode="NUMERIC_KINDS.includes(field.kind) ? 'decimal' : undefined"
-        :autocomplete="field.secret ? 'new-password' : 'off'"
-        :class="FIELD_CLASS"
+        autocomplete="off"
+        spellcheck="false"
+        :class="inputClass()"
+        v-bind="PASSWORD_MANAGER_IGNORE"
       />
     </label>
 
     <Button
-      v-if="field.kind === 'lines' && field.secret"
+      v-if="field.secret && (field.kind === 'lines' || field.kind === 'text')"
       type="button"
       size="xs"
       variant="outline"

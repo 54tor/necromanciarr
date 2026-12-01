@@ -128,13 +128,13 @@ describe('ConfigView', () => {
     await wrapper.get(`[data-testid="edit-item-radarr-${RADARR_ID}"]`).trigger('click')
     await flushPromises()
     const secretInput = bodyElement<HTMLInputElement>('config-field-apiKey')
-    expect(secretInput?.type).toBe('password')
+    expect(secretInput?.dataset.masked).toBe('true')
     expect(secretInput?.value).toBe('')
     expect(bodyElement('config-field-apiKey-state')?.textContent).toContain('Défini')
     const urlInput = bodyElement<HTMLInputElement>('config-field-url')
     expect(urlInput?.type).toBe('text')
     expect(urlInput?.value).toBe(RADARR_ID)
-    expect(bodyElement<HTMLInputElement>('config-field-proxyKey')?.type).toBe('password')
+    expect(bodyElement<HTMLInputElement>('config-field-proxyKey')?.dataset.masked).toBe('true')
     const nameInput = bodyElement<HTMLInputElement>('config-field-user')!
     expect(nameInput.value).toBe('films')
     nameInput.value = 'films-4k'
@@ -450,14 +450,31 @@ describe('ConfigView', () => {
     expect(String(toastError.mock.calls[0]?.[0])).not.toContain('dummy')
   })
 
-  it('ConfigView empêche le navigateur de remplir un secret avec un mot de passe enregistré', async () => {
+  it("ConfigView n'expose pas un secret comme un mot de passe au gestionnaire du navigateur", async () => {
     const { wrapper } = await mountView({ 'GET /api/config': configSnapshot() })
 
     await wrapper.get('[data-testid="edit-setting-prowlarr"]').trigger('click')
     await flushPromises()
-    const valeurObtenue = bodyElement<HTMLInputElement>('config-field-prowlarr')?.autocomplete
+    const champSecret = bodyElement<HTMLInputElement>('config-field-prowlarr')
 
-    expect(valeurObtenue).toBe('new-password')
+    expect(champSecret?.type).toBe('text')
+    expect(champSecret?.autocomplete).toBe('off')
+    expect(champSecret?.dataset.masked).toBe('true')
+    expect(champSecret?.getAttribute('data-1p-ignore')).toBe('true')
+  })
+
+  it('ConfigView affiche un secret en clair quand on clique sur Afficher', async () => {
+    const { wrapper } = await mountView({ 'GET /api/config': configSnapshot() })
+
+    await wrapper.get('[data-testid="edit-setting-prowlarr"]').trigger('click')
+    await flushPromises()
+    const champSecret = bodyElement<HTMLInputElement>('config-field-prowlarr')
+    expect(champSecret?.dataset.masked).toBe('true')
+
+    bodyElement<HTMLButtonElement>('config-field-prowlarr-reveal')?.click()
+    await flushPromises()
+
+    expect(bodyElement<HTMLInputElement>('config-field-prowlarr')?.dataset.masked).toBeUndefined()
   })
 
   it('ConfigView garde le dialogue ouvert et montre la raison du refus', async () => {
@@ -775,7 +792,7 @@ describe('ConfigView', () => {
     }
 
     expect(bodyElement<HTMLInputElement>('config-field-url')?.type).toBe('text')
-    expect(bodyElement<HTMLInputElement>('config-field-apiKey')?.type).toBe('password')
+    expect(bodyElement<HTMLInputElement>('config-field-apiKey')?.dataset.masked).toBe('true')
     await fill('config-field-name', 'idx')
     await fill('config-field-url', 'https://indexer.example.com/api/v1/12')
     await fill('config-field-apiKey', 'dummy-indexer-key')
@@ -801,7 +818,7 @@ describe('ConfigView', () => {
     secretInput.dispatchEvent(new Event('input'))
     await flushPromises()
 
-    document.body.querySelector<HTMLButtonElement>('button[type="button"]')?.click()
+    bodyElement<HTMLButtonElement>('config-form-cancel')?.click()
     await flushPromises()
 
     const dialog = wrapper.findComponent({ name: 'ConfigEditDialog' })
