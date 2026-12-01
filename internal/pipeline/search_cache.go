@@ -29,7 +29,8 @@ func WithFreshSearch(ctx context.Context) context.Context {
 	return context.WithValue(ctx, freshSearchKey{}, true)
 }
 
-func isFreshSearch(ctx context.Context) bool {
+// IsFreshSearch indique si ctx demande de contourner le cache de recherche.
+func IsFreshSearch(ctx context.Context) bool {
 	fresh, _ := ctx.Value(freshSearchKey{}).(bool)
 	return fresh
 }
@@ -68,7 +69,7 @@ func searchCacheOf(deps Deps) providerSearchCache {
 // lookupSearch rend la réponse en cache ; toute erreur de lecture ou de décodage vaut absence.
 func lookupSearch(ctx context.Context, deps Deps, queryKey string) ([]libraryprovider.Release, bool) {
 	cache := searchCacheOf(deps)
-	if cache == nil || isFreshSearch(ctx) {
+	if cache == nil || IsFreshSearch(ctx) {
 		return nil, false
 	}
 	items, found, err := cache.GetProviderSearchCache(ctx, queryKey, deps.now())

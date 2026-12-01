@@ -47,11 +47,13 @@ type fakeService struct {
 	errors      map[string]error
 	forceErrors map[int64]error
 	stageGate   chan struct{}
-	lastFilter  app.ProposalFilter
-	lastLinks   app.LinkFilter
-	linkPage    app.LinkPage
-	sourceRows  []app.SourceRow
-	volumeRows  []app.VolumeRow
+	// freshSearchSeen note, par appel de RunStage, si le contexte portait le drapeau de recherche fraîche.
+	freshSearchSeen []bool
+	lastFilter      app.ProposalFilter
+	lastLinks       app.LinkFilter
+	linkPage        app.LinkPage
+	sourceRows      []app.SourceRow
+	volumeRows      []app.VolumeRow
 	// language est la langue du Translator (anglais si vide), pour comparer fr et en.
 	language i18n.Language
 	// panicValue fait paniquer RunStage avec cette valeur (job qui plante).
@@ -83,6 +85,9 @@ func (fake *fakeService) called(call string) bool {
 
 func (fake *fakeService) RunStage(ctx context.Context, stage pipeline.Stage) (pipeline.Result, error) {
 	err := fake.record("RunStage", stage)
+	fake.mutex.Lock()
+	fake.freshSearchSeen = append(fake.freshSearchSeen, pipeline.IsFreshSearch(ctx))
+	fake.mutex.Unlock()
 	if fake.panicValue != nil {
 		panic(fake.panicValue)
 	}

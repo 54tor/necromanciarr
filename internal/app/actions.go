@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"slices"
 
 	"necromanciarr/internal/i18n"
@@ -164,3 +165,9 @@ func (svc *service) Actions() []Action {
 func Stages() []pipeline.Stage {
 	return []pipeline.Stage{pipeline.StageScan, pipeline.StageMatch, pipeline.StageVerify, pipeline.StageLink, pipeline.StageSeed}
 }
+
+// StageUsesSearchCache dit si l'étape lit le cache de recherche du fournisseur (seule l'étape match).
+func StageUsesSearchCache(stage pipeline.Stage) bool { return stage == pipeline.StageMatch }
+
+// WithFreshSearch fait ignorer le cache de recherche du fournisseur à l'étape lancée avec ctx.
+func WithFreshSearch(ctx context.Context) context.Context { return pipeline.WithFreshSearch(ctx) }

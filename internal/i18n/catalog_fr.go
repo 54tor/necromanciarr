@@ -52,6 +52,7 @@ var french = map[Key]string{
 	KeyErrorWebCandidateNotInGroup:          "ce candidat ne fait pas partie de cette proposition",
 	KeyErrorWebConfirmRequired:              "force réécrit des pièces à cheval sur des fichiers liés : confirmer avec {\"confirm\": true}",
 	KeyErrorWebUnknownStage:                 "étape inconnue {stage}",
+	KeyErrorWebRefreshStage:                 "{name} ne s'applique qu'à l'étape match",
 	KeyErrorWebJobNotFound:                  "job introuvable",
 	KeyErrorWebJobRunning:                   "une autre action longue est en cours",
 	KeyErrorWebShuttingDown:                 "le serveur s'arrête",

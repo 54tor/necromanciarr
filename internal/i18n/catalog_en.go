@@ -52,6 +52,7 @@ var english = map[Key]string{
 	KeyErrorWebCandidateNotInGroup:          "candidate is not part of this proposal",
 	KeyErrorWebConfirmRequired:              "force rewrites pieces that straddle linked files: confirm with {\"confirm\": true}",
 	KeyErrorWebUnknownStage:                 "unknown stage {stage}",
+	KeyErrorWebRefreshStage:                 "{name} only applies to the match stage",
 	KeyErrorWebJobNotFound:                  "job not found",
 	KeyErrorWebJobRunning:                   "another long action is running",
 	KeyErrorWebShuttingDown:                 "the server is shutting down",

@@ -73,6 +73,7 @@ const (
 	queryState       = "state"
 	queryLimit       = "limit"
 	queryOffset      = "offset"
+	queryRefresh     = "refresh"
 )
 
 func pathID(request *http.Request, name string) (int64, error) {
@@ -299,9 +300,41 @@ func runStage(handler *Handler, request *http.Request) (any, int, error) {
 		if err := decodeBody(request, &struct{}{}); err != nil {
 			return nil, 0, err
 		}
-		return handler.startJob("run", func(ctx context.Context) (any, error) { return handler.service.RunStage(ctx, stage) })
+		fresh, err := freshSearchRequested(request.URL.Query(), app.StageUsesSearchCache(stage))
+		if err != nil {
+			return nil, 0, err
+		}
+		return handler.startJob("run", func(ctx context.Context) (any, error) {
+			if fresh {
+				ctx = app.WithFreshSearch(ctx)
+			}
+			return handler.service.RunStage(ctx, stage)
+		})
 	}
 	return nil, 0, newAPIError(http.StatusBadRequest, errorCodeUsage, i18n.Message{Key: i18n.KeyErrorWebUnknownStage, Params: map[string]string{"stage": strconv.Quote(stageName)}})
+}
+
+// freshSearchRequested lit refresh (1/true ou 0/false, une seule fois) ; refresh ne vaut que pour l'étape match.
+func freshSearchRequested(query url.Values, stageUsesCache bool) (bool, error) {
+	values, present := query[queryRefresh]
+	if !present {
+		return false, nil
+	}
+	if len(values) != 1 {
+		return false, newAPIError(http.StatusBadRequest, errorCodeUsage, named(i18n.KeyErrorWebBoolean, queryRefresh))
+	}
+	var fresh bool
+	switch values[0] {
+	case "1", "true":
+		fresh = true
+	case "0", "false":
+	default:
+		return false, newAPIError(http.StatusBadRequest, errorCodeUsage, named(i18n.KeyErrorWebBoolean, queryRefresh))
+	}
+	if fresh && !stageUsesCache {
+		return false, newAPIError(http.StatusBadRequest, errorCodeUsage, named(i18n.KeyErrorWebRefreshStage, queryRefresh))
+	}
+	return fresh, nil
 }
 
 func planDedupe(handler *Handler, request *http.Request) (any, int, error) {
