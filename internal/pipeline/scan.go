@@ -31,6 +31,13 @@ type externalIDs struct {
 	tmdbID, tvdbID int
 }
 
+func (ids externalIDs) String() string {
+	if ids.tmdbID != 0 {
+		return fmt.Sprintf("tmdb %d", ids.tmdbID)
+	}
+	return fmt.Sprintf("tvdb %d", ids.tvdbID)
+}
+
 // runScan inventorie les racines (une racine distante injoignable est laissée telle quelle, remote_unavailable), invalide tout candidat d'un fichier changé ou disparu, puis reporte les
 // identifiants TMDB/TVDB de Radarr et Sonarr sur les fichiers de même chemin.
 func runScan(ctx context.Context, deps Deps) (Result, error) {
@@ -252,7 +259,8 @@ func normalizePath(original string) string {
 // fichier absent des instances garde ses identifiants.
 func joinExternalIDs(ctx context.Context, deps Deps, result *Result, files []store.MediaFile, idsByPath map[string]store.MediaMetadata, keepKnownIDs bool) error {
 	matchedPaths := 0
-	for _, file := range files {
+	for fileIndex, file := range files {
+		reportProgress(ctx, result, fileIndex, len(files), filepath.Base(file.Path))
 		metadata, found := idsByPath[normalizePath(file.Path)]
 		if found {
 			matchedPaths++
@@ -269,6 +277,7 @@ func joinExternalIDs(ctx context.Context, deps Deps, result *Result, files []sto
 			recordUnidentified(result, file)
 		}
 	}
+	reportProgress(ctx, result, len(files), len(files), "")
 	result.count(ReasonArrPathOutsideLibrary, len(idsByPath)-matchedPaths)
 	return nil
 }

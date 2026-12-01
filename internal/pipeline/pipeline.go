@@ -18,6 +18,7 @@ import (
 	"necromanciarr/internal/library"
 	"necromanciarr/internal/libraryprovider"
 	"necromanciarr/internal/linker"
+	"necromanciarr/internal/progress"
 	"necromanciarr/internal/qbit"
 	"necromanciarr/internal/sources"
 	"necromanciarr/internal/store"
@@ -420,4 +421,11 @@ func newHolderID() (string, error) {
 		return "", fmt.Errorf("lock holder id: %w", err)
 	}
 	return hex.EncodeToString(random), nil
+}
+
+// reportProgress publie l'avancement de l'étape ; total vaut 0 tant qu'il est inconnu.
+func reportProgress(ctx context.Context, result *Result, done, total int, current string) {
+	progress.Report(ctx, progress.Snapshot{
+		Done: done, Total: total, Processed: result.Processed, Skipped: result.Skipped, Failed: result.Failed, Current: current,
+	})
 }

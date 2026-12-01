@@ -98,10 +98,12 @@ func knownCandidateKeys(ctx context.Context, deps Deps) (map[candidateKey]int64,
 
 // searchGroups cherche groupe par groupe et cumule les releases dans pending, sans rien écrire.
 func searchGroups(ctx context.Context, deps Deps, result *Result, groups map[externalIDs][]store.MediaFile, pending map[candidateKey]*pendingCandidate) error {
-	for _, ids := range slices.SortedFunc(maps.Keys(groups), compareExternalIDs) {
+	sortedIDs := slices.SortedFunc(maps.Keys(groups), compareExternalIDs)
+	for groupIndex, ids := range sortedIDs {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+		reportProgress(ctx, result, groupIndex, len(sortedIDs), ids.String())
 		releases, err := deps.Sources.Search(ctx, groupQuery(ids, groups[ids]))
 		if err != nil {
 			if stopErr := stopError(StageMatch, err); stopErr != nil {
@@ -116,6 +118,7 @@ func searchGroups(ctx context.Context, deps Deps, result *Result, groups map[ext
 			accumulate(pending, release, groups[ids])
 		}
 	}
+	reportProgress(ctx, result, len(sortedIDs), len(sortedIDs), "")
 	return nil
 }
 
