@@ -103,8 +103,16 @@ func searchGroups(ctx context.Context, deps Deps, result *Result, groups map[ext
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+		query := groupQuery(ids, groups[ids])
+		queryKey := searchCacheKey(deps.ProviderIdentity, query)
+		if releases, cached := lookupSearch(ctx, deps, queryKey); cached {
+			reportProgress(ctx, result, groupIndex, len(sortedIDs), ids.String()+" (cache)")
+			result.CachedSearches++
+			acceptReleases(result, pending, releases, groups[ids])
+			continue
+		}
 		reportProgress(ctx, result, groupIndex, len(sortedIDs), ids.String())
-		releases, err := deps.Sources.Search(ctx, groupQuery(ids, groups[ids]))
+		releases, err := deps.Sources.Search(ctx, query)
 		if err != nil {
 			if stopErr := stopError(StageMatch, err); stopErr != nil {
 				return stopErr
@@ -113,13 +121,19 @@ func searchGroups(ctx context.Context, deps Deps, result *Result, groups map[ext
 			result.count(ReasonSearchFailed, 1)
 			continue
 		}
-		result.Processed++
-		for _, release := range releases {
-			accumulate(pending, release, groups[ids])
-		}
+		storeSearch(ctx, deps, queryKey, releases)
+		acceptReleases(result, pending, releases, groups[ids])
 	}
 	reportProgress(ctx, result, len(sortedIDs), len(sortedIDs), "")
 	return nil
+}
+
+// acceptReleases compte le groupe comme traité et cumule ses releases.
+func acceptReleases(result *Result, pending map[candidateKey]*pendingCandidate, releases []libraryprovider.Release, groupFiles []store.MediaFile) {
+	result.Processed++
+	for _, release := range releases {
+		accumulate(pending, release, groupFiles)
+	}
 }
 
 // stopError renvoie l'erreur qui doit arrêter l'étape, ou nil si seule cette recherche a échoué : un fournisseur

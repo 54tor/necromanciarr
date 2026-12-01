@@ -204,8 +204,11 @@ type Deps struct {
 	CrossSeedWarnings        []i18n.Message
 	Announces                sources.Resolver
 	Sealer                   *sources.Sealer
-	Now                      func() time.Time
-	LockTTL                  time.Duration
+	// ProviderIdentity est l'empreinte de libraryApi (ProviderIdentityOf), part de la clé du cache des recherches de Match ;
+	// vide : pas de cache.
+	ProviderIdentity string
+	Now              func() time.Time
+	LockTTL          time.Duration
 }
 
 func (deps Deps) now() time.Time {
@@ -238,6 +241,8 @@ type Result struct {
 	CandidatesUpdated   int               `json:"candidates_updated"`
 	CandidatesUnchanged int               `json:"candidates_unchanged"`
 	CandidatesStale     int               `json:"candidates_stale"`
+	// CachedSearches compte les groupes de Match servis par le cache des recherches fournisseur, déjà comptés dans Processed.
+	CachedSearches int `json:"cached_searches,omitempty"`
 	// Totaux de Verify : candidat vérifié, classé partial_annex ou partial_pack, proposition de litige créée,
 	// vérification reprise, et proposition créée (toute nature).
 	Verified         int `json:"verified"`

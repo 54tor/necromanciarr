@@ -1,0 +1,249 @@
+package pipeline
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"necromanciarr/internal/libraryprovider"
+	"necromanciarr/internal/progress"
+	"necromanciarr/internal/store"
+)
+
+var cacheProviderIdentity = ProviderIdentityOf("https://provider.example.com/api")
+
+func cachedMatchDeps(mediaStore Store, provider providerSearcher, now time.Time) Deps {
+	return Deps{
+		Store: mediaStore, Sources: fakeChain{searcher: provider}, ProviderIdentity: cacheProviderIdentity,
+		Now: func() time.Time { return now },
+	}
+}
+
+func runCachedMatch(t *testing.T, ctx context.Context, deps Deps) Result {
+	t.Helper()
+	result, err := Run(ctx, StageMatch, deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return result
+}
+
+func assertProviderCalls(t *testing.T, provider *fakeProvider, valeurAttendue int) {
+	t.Helper()
+	if valeurObtenue := len(provider.queries); valeurObtenue != valeurAttendue {
+		t.Fatalf("provider calls: valeurObtenue %d, valeurAttendue %d", valeurObtenue, valeurAttendue)
+	}
+}
+
+func TestMatchServesARepeatedGroupFromTheCache(t *testing.T) {
+	mediaStore := openTestStore(t)
+	addMediaFile(t, mediaStore, "/home/u/media/a.mkv", 100, 1)
+	provider := &fakeProvider{releases: []libraryprovider.Release{release(hashA, "t1", 1, 100)}}
+	deps := cachedMatchDeps(mediaStore, provider, fixedNow)
+
+	runCachedMatch(t, context.Background(), deps)
+	second := runCachedMatch(t, context.Background(), deps)
+
+	assertProviderCalls(t, provider, 1)
+	if second.Processed != 1 || second.CachedSearches != 1 || second.CandidatesUnchanged != 1 {
+		t.Fatalf("valeurObtenue %+v, valeurAttendue processed 1, cached 1, unchanged 1", second)
+	}
+}
+
+func TestMatchDoesNotCacheAFailedSearch(t *testing.T) {
+	mediaStore := openTestStore(t)
+	addMediaFile(t, mediaStore, "/home/u/media/a.mkv", 100, 1)
+	provider := &fakeProvider{failOnCall: 1, failure: errFakeSearch}
+	deps := cachedMatchDeps(mediaStore, provider, fixedNow)
+
+	first := runCachedMatch(t, context.Background(), deps)
+	second := runCachedMatch(t, context.Background(), deps)
+
+	assertProviderCalls(t, provider, 2)
+	if first.Failed != 1 || second.CachedSearches != 0 {
+		t.Fatalf("valeurObtenue failed %d cached %d, valeurAttendue failed 1 cached 0", first.Failed, second.CachedSearches)
+	}
+}
+
+func TestMatchDoesNotCacheACancelledSearch(t *testing.T) {
+	assertStoppedSearchIsNotCached(t, context.Canceled)
+}
+
+func TestMatchDoesNotCacheARefusedSearch(t *testing.T) {
+	assertStoppedSearchIsNotCached(t, libraryprovider.ErrAccessDenied)
+}
+
+func assertStoppedSearchIsNotCached(t *testing.T, stopFailure error) {
+	t.Helper()
+	mediaStore := openTestStore(t)
+	addMediaFile(t, mediaStore, "/home/u/media/a.mkv", 100, 1)
+	provider := &fakeProvider{failOnCall: 1, failure: stopFailure}
+	deps := cachedMatchDeps(mediaStore, provider, fixedNow)
+
+	if _, err := Run(context.Background(), StageMatch, deps); !errors.Is(err, stopFailure) {
+		t.Fatalf("valeurObtenue %v, valeurAttendue %v", err, stopFailure)
+	}
+	second := runCachedMatch(t, context.Background(), deps)
+
+	assertProviderCalls(t, provider, 2)
+	if valeurObtenue := second.CachedSearches; valeurObtenue != 0 {
+		t.Fatalf("valeurObtenue %d, valeurAttendue 0", valeurObtenue)
+	}
+}
+
+func TestMatchCachesAnEmptyAnswer(t *testing.T) {
+	mediaStore := openTestStore(t)
+	addMediaFile(t, mediaStore, "/home/u/media/a.mkv", 100, 1)
+	provider := &fakeProvider{}
+	deps := cachedMatchDeps(mediaStore, provider, fixedNow)
+
+	runCachedMatch(t, context.Background(), deps)
+	second := runCachedMatch(t, context.Background(), deps)
+
+	assertProviderCalls(t, provider, 1)
+	if valeurObtenue := second.CachedSearches; valeurObtenue != 1 {
+		t.Fatalf("valeurObtenue %d, valeurAttendue 1", valeurObtenue)
+	}
+}
+
+func TestMatchWithAChangedFileSizeSearchesAgain(t *testing.T) {
+	mediaStore := openTestStore(t)
+	addMediaFile(t, mediaStore, "/home/u/media/a.mkv", 100, 1)
+	provider := &fakeProvider{}
+	deps := cachedMatchDeps(mediaStore, provider, fixedNow)
+
+	runCachedMatch(t, context.Background(), deps)
+	addMediaFile(t, mediaStore, "/home/u/media/a.mkv", 150, 1)
+	second := runCachedMatch(t, context.Background(), deps)
+
+	assertProviderCalls(t, provider, 2)
+	if valeurObtenue := second.CachedSearches; valeurObtenue != 0 {
+		t.Fatalf("valeurObtenue %d, valeurAttendue 0", valeurObtenue)
+	}
+}
+
+func TestMatchWithAnotherProviderSearchesAgain(t *testing.T) {
+	mediaStore := openTestStore(t)
+	addMediaFile(t, mediaStore, "/home/u/media/a.mkv", 100, 1)
+	provider := &fakeProvider{}
+	deps := cachedMatchDeps(mediaStore, provider, fixedNow)
+
+	runCachedMatch(t, context.Background(), deps)
+	deps.ProviderIdentity = ProviderIdentityOf("https://other.example.com/api")
+	second := runCachedMatch(t, context.Background(), deps)
+
+	assertProviderCalls(t, provider, 2)
+	if valeurObtenue := second.CachedSearches; valeurObtenue != 0 {
+		t.Fatalf("valeurObtenue %d, valeurAttendue 0", valeurObtenue)
+	}
+}
+
+func TestMatchWithoutProviderIdentityDoesNotCache(t *testing.T) {
+	mediaStore := openTestStore(t)
+	addMediaFile(t, mediaStore, "/home/u/media/a.mkv", 100, 1)
+	provider := &fakeProvider{}
+	deps := cachedMatchDeps(mediaStore, provider, fixedNow)
+	deps.ProviderIdentity = ""
+
+	runCachedMatch(t, context.Background(), deps)
+	runCachedMatch(t, context.Background(), deps)
+
+	assertProviderCalls(t, provider, 2)
+}
+
+func TestMatchFreshSearchBypassesTheReadButRewritesTheCache(t *testing.T) {
+	mediaStore := openTestStore(t)
+	addMediaFile(t, mediaStore, "/home/u/media/a.mkv", 100, 1)
+	provider := &fakeProvider{}
+	day := 24 * time.Hour
+
+	runCachedMatch(t, context.Background(), cachedMatchDeps(mediaStore, provider, fixedNow))
+	fresh := runCachedMatch(t, WithFreshSearch(context.Background()), cachedMatchDeps(mediaStore, provider, fixedNow.Add(6*day)))
+	afterFirstExpiry := runCachedMatch(t, context.Background(), cachedMatchDeps(mediaStore, provider, fixedNow.Add(8*day)))
+
+	assertProviderCalls(t, provider, 2)
+	if fresh.CachedSearches != 0 || afterFirstExpiry.CachedSearches != 1 {
+		t.Fatalf("valeurObtenue fresh %d then %d, valeurAttendue 0 then 1", fresh.CachedSearches, afterFirstExpiry.CachedSearches)
+	}
+}
+
+func TestMatchStillSucceedsWhenTheAnswerIsTooLargeToCache(t *testing.T) {
+	mediaStore := openTestStore(t)
+	addMediaFile(t, mediaStore, "/home/u/media/a.mkv", 100, 1)
+	provider := &fakeProvider{releases: []libraryprovider.Release{oversizedRelease()}}
+	deps := cachedMatchDeps(mediaStore, provider, fixedNow)
+
+	first := runCachedMatch(t, context.Background(), deps)
+	runCachedMatch(t, context.Background(), deps)
+
+	assertProviderCalls(t, provider, 2)
+	if first.Processed != 1 || first.Failed != 0 || first.CandidatesCreated != 1 {
+		t.Fatalf("valeurObtenue %+v, valeurAttendue processed 1, failed 0, created 1", first)
+	}
+}
+
+func oversizedRelease() libraryprovider.Release {
+	const fileCount = 3000
+	oversized := release(hashA, "t1", 1, 100)
+	longPath := strings.Repeat("p", 1000)
+	for range fileCount {
+		oversized.Files = append(oversized.Files, libraryprovider.ReleaseFile{Path: longPath, Size: 7})
+	}
+	return oversized
+}
+
+func TestMatchProgressLabelsACachedGroup(t *testing.T) {
+	mediaStore := openTestStore(t)
+	addMediaFile(t, mediaStore, "/home/u/media/a.mkv", 100, 1)
+	deps := cachedMatchDeps(mediaStore, &fakeProvider{}, fixedNow)
+	runCachedMatch(t, context.Background(), deps)
+	var snapshots []progress.Snapshot
+
+	runCachedMatch(t, contextWithRecorder(&snapshots), deps)
+
+	valeurAttendue := "tmdb 1 (cache)"
+	for _, snapshot := range snapshots {
+		if snapshot.Current == valeurAttendue {
+			return
+		}
+	}
+	t.Fatalf("valeurObtenue %+v, valeurAttendue a snapshot with Current %q", snapshots, valeurAttendue)
+}
+
+// unreadableCacheStore fait échouer chaque lecture du cache, comme une base momentanément indisponible.
+type unreadableCacheStore struct {
+	*store.Store
+}
+
+var errFakeCacheRead = errors.New("fake store: cache unreadable")
+
+func (unreadable unreadableCacheStore) GetProviderSearchCache(context.Context, string, time.Time) ([]byte, bool, error) {
+	return nil, false, errFakeCacheRead
+}
+
+func TestMatchSearchesTheProviderWhenTheCacheCannotBeRead(t *testing.T) {
+	mediaStore := openTestStore(t)
+	addMediaFile(t, mediaStore, "/home/u/media/a.mkv", 100, 1)
+	provider := &fakeProvider{releases: []libraryprovider.Release{release(hashA, "t1", 1, 100)}}
+	deps := cachedMatchDeps(unreadableCacheStore{Store: mediaStore}, provider, fixedNow)
+
+	runCachedMatch(t, context.Background(), deps)
+	second := runCachedMatch(t, context.Background(), deps)
+
+	assertProviderCalls(t, provider, 2)
+	if second.Processed != 1 || second.CachedSearches != 0 || second.CandidatesUnchanged != 1 {
+		t.Fatalf("valeurObtenue %+v, valeurAttendue processed 1, cached 0, unchanged 1", second)
+	}
+}
+
+func TestProviderIdentityDoesNotContainTheURL(t *testing.T) {
+	providerURL := "https://provider.example.com/api"
+
+	valeurObtenue := ProviderIdentityOf(providerURL)
+
+	if strings.Contains(valeurObtenue, "example.com") || len(valeurObtenue) != 64 {
+		t.Fatalf("valeurObtenue %q, valeurAttendue a 64-character hex digest", valeurObtenue)
+	}
+}
