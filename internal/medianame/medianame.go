@@ -1,7 +1,8 @@
 package medianame
 
 import (
-	"path/filepath"
+	"path"
+	"regexp"
 	"strings"
 
 	"github.com/moistari/rls"
@@ -14,25 +15,49 @@ type Info struct {
 	Episode int
 }
 
-func Parse(path string) Info {
-	fileName := filepath.Base(path)
-	stem := strings.TrimSuffix(fileName, filepath.Ext(fileName))
+var (
+	seasonFolderPattern = regexp.MustCompile(`(?i)^(season|saison|s)[ ._-]*\d+$`)
+	videoExtensions     = map[string]bool{".mkv": true, ".mp4": true, ".avi": true, ".m4v": true, ".ts": true, ".wmv": true, ".mov": true}
+	genericStems        = map[string]bool{"video": true, "movie": true, "film": true}
+)
+
+func Parse(filePath string) Info {
+	stem := stemWithoutVideoExtension(path.Base(filePath))
 	if stem == "" {
 		return Info{}
 	}
 	fileInfo := parseName(stem)
-	if hasIdentity(fileInfo) {
+	folderInfo := parseName(titleFolderName(path.Dir(filePath)))
+	if folderInfo.Title == "" || fileNameCarriesTitle(fileInfo, folderInfo) {
 		return fileInfo
 	}
-	folderInfo := parseName(filepath.Base(filepath.Dir(path)))
-	if folderInfo.Year != 0 {
-		return folderInfo
+	fileInfo.Title = folderInfo.Title
+	if fileInfo.Year == 0 {
+		fileInfo.Year = folderInfo.Year
 	}
 	return fileInfo
 }
 
-func hasIdentity(info Info) bool {
-	return info.Year != 0 || info.Season != 0 || info.Episode != 0
+func fileNameCarriesTitle(fileInfo, folderInfo Info) bool {
+	hasUsableTitle := fileInfo.Title != "" && !genericStems[strings.ToLower(fileInfo.Title)]
+	hasIdentity := fileInfo.Year != 0 || fileInfo.Season != 0 || fileInfo.Episode != 0
+	return hasUsableTitle && (hasIdentity || folderInfo.Year == 0)
+}
+
+func stemWithoutVideoExtension(fileName string) string {
+	extension := path.Ext(fileName)
+	if videoExtensions[strings.ToLower(extension)] {
+		return strings.TrimSuffix(fileName, extension)
+	}
+	return fileName
+}
+
+func titleFolderName(directory string) string {
+	folderName := path.Base(directory)
+	if seasonFolderPattern.MatchString(folderName) {
+		return path.Base(path.Dir(directory))
+	}
+	return folderName
 }
 
 func parseName(name string) Info {

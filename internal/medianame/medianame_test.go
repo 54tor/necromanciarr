@@ -33,3 +33,51 @@ func TestParse_ReturnsEmptyInfoWhenNothingUsable(t *testing.T) {
 		t.Fatalf("attendu %+v, obtenu %+v", valeurAttendue, valeurObtenue)
 	}
 }
+
+func TestParse_ReadsSeasonAndEpisodeWithoutExtension(t *testing.T) {
+	valeurAttendue := Info{Title: "Show", Season: 2, Episode: 3}
+	valeurObtenue := Parse("/home/u/media/Show/Show.S02E03")
+	if valeurObtenue != valeurAttendue {
+		t.Fatalf("attendu %+v, obtenu %+v", valeurAttendue, valeurObtenue)
+	}
+}
+
+func TestParse_TakesTitleAndYearFromFolderWhenFileHasOnlyEpisode(t *testing.T) {
+	valeurAttendue := Info{Title: "Show", Year: 2010, Season: 2, Episode: 3}
+	valeurObtenue := Parse("/home/u/media/Show (2010)/S02E03.mkv")
+	if valeurObtenue != valeurAttendue {
+		t.Fatalf("attendu %+v, obtenu %+v", valeurAttendue, valeurObtenue)
+	}
+}
+
+func TestParse_SkipsSeasonFolderToFindTitle(t *testing.T) {
+	valeurAttendue := Info{Title: "Show", Season: 2, Episode: 3}
+	valeurObtenue := Parse("/home/u/media/Show/Season 02/S02E03.mkv")
+	if valeurObtenue != valeurAttendue {
+		t.Fatalf("attendu %+v, obtenu %+v", valeurAttendue, valeurObtenue)
+	}
+}
+
+func TestParse_TakesTitleFromFolderWithoutYear(t *testing.T) {
+	valeurAttendue := Info{Title: "Movie Name"}
+	valeurObtenue := Parse("/home/u/media/Movie Name/video.mkv")
+	if valeurObtenue != valeurAttendue {
+		t.Fatalf("attendu %+v, obtenu %+v", valeurAttendue, valeurObtenue)
+	}
+}
+
+func TestParse_ParsesSftpStoredPath(t *testing.T) {
+	valeurAttendue := Info{Title: "Film", Year: 1999}
+	valeurObtenue := Parse("sftp://host/root/Film (1999)/x.mkv")
+	if valeurObtenue != valeurAttendue {
+		t.Fatalf("attendu %+v, obtenu %+v", valeurAttendue, valeurObtenue)
+	}
+}
+
+func TestParse_FileYearWinsOverFolderYear(t *testing.T) {
+	valeurAttendue := Info{Title: "Film", Year: 2001}
+	valeurObtenue := Parse("/home/u/media/Film (1999)/Film.2001.mkv")
+	if valeurObtenue != valeurAttendue {
+		t.Fatalf("attendu %+v, obtenu %+v", valeurAttendue, valeurObtenue)
+	}
+}
