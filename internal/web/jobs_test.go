@@ -159,3 +159,49 @@ func TestJobs_aPanickingJobFailsWithAnInternalErrorAndTheServerStaysUp(t *testin
 		t.Fatalf("gotValue %+v, expectedValue the runner still usable after a panic", next)
 	}
 }
+
+func TestDrainWaitsForRunningJobWithoutCancellingIt(t *testing.T) {
+	fake := &fakeService{stageGate: make(chan struct{})}
+	serverContext, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	handler := NewHandlerWithAssets(serverContext, fake, &fakeHealth{}, loopbackSettings(), builtAssets())
+	running := startJob(t, handler, "/api/stages/link/run", `{}`)
+	drained := make(chan struct{})
+
+	go func() {
+		handler.Drain()
+		close(drained)
+	}()
+
+	select {
+	case <-drained:
+		t.Fatal("gotValue Drain returned, expectedValue it waits for the running job")
+	case <-time.After(100 * time.Millisecond):
+	}
+	if serverContext.Err() != nil {
+		t.Fatalf("gotValue %v, expectedValue a server context left uncancelled", serverContext.Err())
+	}
+	close(fake.stageGate)
+	select {
+	case <-drained:
+	case <-time.After(5 * time.Second):
+		t.Fatal("gotValue Drain blocked after the job finished, expectedValue it returns")
+	}
+	finished := decodeJob(t, readBody(t, serve(handler, apiRequest(http.MethodGet, "/api/jobs/"+strconv.FormatInt(running.ID, 10), ""))))
+	if finished.State != JobDone {
+		t.Fatalf("gotValue %+v, expectedValue a job that ran to completion", finished)
+	}
+}
+
+func TestDrainRefusesNewJobs(t *testing.T) {
+	fake := &fakeService{}
+	handler := NewHandlerWithAssets(context.Background(), fake, &fakeHealth{}, loopbackSettings(), builtAssets())
+
+	handler.Drain()
+
+	afterDrain := serve(handler, apiRequest(http.MethodPost, "/api/stages/scan/run", `{}`))
+	expectError(t, "after drain", readBody(t, afterDrain), afterDrain.Code, http.StatusServiceUnavailable, errorCodeShuttingDown)
+	if fake.called("RunStage") {
+		t.Fatal("gotValue a RunStage call, expectedValue none after Drain")
+	}
+}

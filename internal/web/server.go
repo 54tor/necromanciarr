@@ -93,6 +93,9 @@ func (handler *Handler) ServeHTTP(writer http.ResponseWriter, request *http.Requ
 // Wait attend la fin des jobs lancés (ils s'arrêtent quand le contexte du serveur est annulé).
 func (handler *Handler) Wait() { handler.jobs.wait() }
 
+// Drain ferme le lanceur de jobs puis attend le job en cours sans annuler son contexte (rechargement de la configuration).
+func (handler *Handler) Drain() { handler.jobs.wait() }
+
 // serveHealth ne renvoie que « ok » ou « unavailable » : ni configuration, ni version, ni texte d'erreur.
 func (handler *Handler) serveHealth(writer http.ResponseWriter, request *http.Request) {
 	ctx, cancel := context.WithTimeout(request.Context(), healthTimeout)
