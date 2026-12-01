@@ -207,7 +207,7 @@ func wireSources(settings config.Config, stages *pipeline.Deps, usage sources.Us
 		chain.SetSearchStore(searchStore)
 	}
 	stages.Sources = chain
-	stages.ProviderIdentity = pipeline.ProviderIdentityOf(settings.LibraryAPI)
+	stages.ProviderIdentity = pipeline.ProviderIdentityOf(settings.LibraryAPI, settings.LibraryProviderToken)
 	return nil
 }
 

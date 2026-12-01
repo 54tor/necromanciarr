@@ -204,7 +204,7 @@ type Deps struct {
 	CrossSeedWarnings        []i18n.Message
 	Announces                sources.Resolver
 	Sealer                   *sources.Sealer
-	// ProviderIdentity est l'empreinte de libraryApi (ProviderIdentityOf), part de la clé du cache des recherches de Match ;
+	// ProviderIdentity est l'empreinte de libraryApi et de son jeton (ProviderIdentityOf), part de la clé du cache des recherches de Match ;
 	// vide : pas de cache.
 	ProviderIdentity string
 	Now              func() time.Time

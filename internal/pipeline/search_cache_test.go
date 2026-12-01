@@ -12,7 +12,7 @@ import (
 	"necromanciarr/internal/store"
 )
 
-var cacheProviderIdentity = ProviderIdentityOf("https://provider.example.com/api")
+var cacheProviderIdentity = ProviderIdentityOf("https://provider.example.com/api", "token-a")
 
 func cachedMatchDeps(mediaStore Store, provider providerSearcher, now time.Time) Deps {
 	return Deps{
@@ -131,7 +131,7 @@ func TestMatchWithAnotherProviderSearchesAgain(t *testing.T) {
 	deps := cachedMatchDeps(mediaStore, provider, fixedNow)
 
 	runCachedMatch(t, context.Background(), deps)
-	deps.ProviderIdentity = ProviderIdentityOf("https://other.example.com/api")
+	deps.ProviderIdentity = ProviderIdentityOf("https://other.example.com/api", "token-a")
 	second := runCachedMatch(t, context.Background(), deps)
 
 	assertProviderCalls(t, provider, 2)
@@ -239,11 +239,107 @@ func TestMatchSearchesTheProviderWhenTheCacheCannotBeRead(t *testing.T) {
 }
 
 func TestProviderIdentityDoesNotContainTheURL(t *testing.T) {
-	providerURL := "https://provider.example.com/api"
+	valeurObtenue := ProviderIdentityOf("https://provider.example.com/api", "token-a")
 
-	valeurObtenue := ProviderIdentityOf(providerURL)
-
-	if strings.Contains(valeurObtenue, "example.com") || len(valeurObtenue) != 64 {
+	if strings.Contains(valeurObtenue, "example.com") || strings.Contains(valeurObtenue, "token-a") || len(valeurObtenue) != 64 {
 		t.Fatalf("valeurObtenue %q, valeurAttendue a 64-character hex digest", valeurObtenue)
+	}
+}
+
+func TestProviderIdentityChangesWithTheToken(t *testing.T) {
+	sameURL := "https://provider.example.com/api"
+	query := libraryprovider.Query{TMDBID: 1, Sizes: []int64{100}}
+
+	keyWithFirstToken := searchCacheKey(ProviderIdentityOf(sameURL, "token-a"), query)
+	keyWithSecondToken := searchCacheKey(ProviderIdentityOf(sameURL, "token-b"), query)
+
+	if keyWithFirstToken == keyWithSecondToken {
+		t.Fatalf("valeurObtenue identical keys %q, valeurAttendue different keys", keyWithFirstToken)
+	}
+}
+
+func TestSearchCacheKeyCoversTheWholeQuery(t *testing.T) {
+	base := libraryprovider.Query{TMDBID: 1, Sizes: []int64{100}}
+	withIMDB, withTracker := base, base
+	withIMDB.IMDBID = "tt0000001"
+	withTracker.Tracker = "t1"
+
+	baseKey := searchCacheKey(cacheProviderIdentity, base)
+
+	for name, variant := range map[string]libraryprovider.Query{"imdb": withIMDB, "tracker": withTracker} {
+		if valeurObtenue := searchCacheKey(cacheProviderIdentity, variant); valeurObtenue == baseKey {
+			t.Fatalf("%s: valeurObtenue same key as the base query, valeurAttendue a different key", name)
+		}
+	}
+}
+
+func TestMatchRefreshWithAnOversizedAnswerDropsTheStaleCachedAnswer(t *testing.T) {
+	mediaStore := openTestStore(t)
+	addMediaFile(t, mediaStore, "/home/u/media/a.mkv", 100, 1)
+	provider := &fakeProvider{releases: []libraryprovider.Release{release(hashA, "t1", 1, 100)}}
+	deps := cachedMatchDeps(mediaStore, provider, fixedNow)
+
+	runCachedMatch(t, context.Background(), deps)
+	provider.releases = []libraryprovider.Release{oversizedRelease()}
+	runCachedMatch(t, WithFreshSearch(context.Background()), deps)
+	third := runCachedMatch(t, context.Background(), deps)
+
+	assertProviderCalls(t, provider, 3)
+	if valeurObtenue := third.CachedSearches; valeurObtenue != 0 {
+		t.Fatalf("valeurObtenue %d, valeurAttendue 0", valeurObtenue)
+	}
+}
+
+// unwritableCacheStore fait échouer chaque écriture du cache après une recherche réussie.
+type unwritableCacheStore struct {
+	*store.Store
+}
+
+var errFakeCacheWrite = errors.New("fake store: cache unwritable")
+
+func (unwritable unwritableCacheStore) PutProviderSearchCache(context.Context, string, []byte, time.Time) error {
+	return errFakeCacheWrite
+}
+
+func TestMatchRefreshWhoseCacheWriteFailsDropsTheStaleCachedAnswer(t *testing.T) {
+	mediaStore := openTestStore(t)
+	addMediaFile(t, mediaStore, "/home/u/media/a.mkv", 100, 1)
+	provider := &fakeProvider{}
+
+	runCachedMatch(t, context.Background(), cachedMatchDeps(mediaStore, provider, fixedNow))
+	refreshed := runCachedMatch(t, WithFreshSearch(context.Background()), cachedMatchDeps(unwritableCacheStore{Store: mediaStore}, provider, fixedNow))
+	third := runCachedMatch(t, context.Background(), cachedMatchDeps(mediaStore, provider, fixedNow))
+
+	assertProviderCalls(t, provider, 3)
+	if refreshed.Processed != 1 || third.CachedSearches != 0 {
+		t.Fatalf("valeurObtenue processed %d cached %d, valeurAttendue processed 1 cached 0", refreshed.Processed, third.CachedSearches)
+	}
+}
+
+// answerAfterCancelProvider attend l'arrêt de l'étape puis rend une réponse réussie.
+type answerAfterCancelProvider struct {
+	releases []libraryprovider.Release
+}
+
+func (provider answerAfterCancelProvider) Search(ctx context.Context, _ libraryprovider.Query) ([]libraryprovider.Release, error) {
+	<-ctx.Done()
+	return provider.releases, nil
+}
+
+func TestMatchDoesNotCacheAnAnswerReceivedAfterTheLockIsLost(t *testing.T) {
+	mediaStore := openTestStore(t)
+	addMediaFile(t, mediaStore, "/home/u/media/a.mkv", 100, 1)
+	stealing := &lockStealingStore{Store: mediaStore}
+	deps := lockLostDeps(stealing, answerAfterCancelProvider{releases: []libraryprovider.Release{release(hashA, "t1", 1, 100)}})
+	deps.ProviderIdentity = cacheProviderIdentity
+
+	if _, err := Run(context.Background(), StageMatch, deps); !errors.Is(err, ErrLockLost) {
+		t.Fatalf("valeurObtenue %v, valeurAttendue ErrLockLost", err)
+	}
+
+	queryKey := searchCacheKey(cacheProviderIdentity, libraryprovider.Query{TMDBID: 1, Sizes: []int64{100}})
+	_, valeurObtenue, err := mediaStore.GetProviderSearchCache(context.Background(), queryKey, fixedNow)
+	if err != nil || valeurObtenue {
+		t.Fatalf("valeurObtenue found %t (%v), valeurAttendue no cached answer", valeurObtenue, err)
 	}
 }

@@ -17,7 +17,10 @@ import (
 type providerSearchCache interface {
 	GetProviderSearchCache(ctx context.Context, queryKey string, now time.Time) ([]byte, bool, error)
 	PutProviderSearchCache(ctx context.Context, queryKey string, items []byte, now time.Time) error
+	DeleteProviderSearchCache(ctx context.Context, queryKey string) error
 }
+
+var _ providerSearchCache = (*store.Store)(nil)
 
 type freshSearchKey struct{}
 
@@ -31,25 +34,21 @@ func isFreshSearch(ctx context.Context) bool {
 	return fresh
 }
 
-// ProviderIdentityOf rend l'empreinte SHA-256 (hexadécimale) de l'URL du fournisseur, pour Deps.ProviderIdentity.
-func ProviderIdentityOf(libraryAPI string) string {
-	digest := sha256.Sum256([]byte(libraryAPI))
+// ProviderIdentityOf rend l'empreinte SHA-256 (hexadécimale) de l'URL et du jeton du fournisseur, pour Deps.ProviderIdentity.
+func ProviderIdentityOf(libraryAPI, token string) string {
+	digest := sha256.Sum256([]byte(libraryAPI + "\x00" + token))
 	return hex.EncodeToString(digest[:])
 }
 
-// providerSearchKey est l'encodage canonique hors clé : l'URL n'y entre que par son empreinte.
+// providerSearchKey est l'encodage canonique de la clé : la requête entière, le fournisseur par son empreinte.
 type providerSearchKey struct {
-	Provider string  `json:"provider"`
-	TMDBID   int     `json:"tmdb"`
-	TVDBID   int     `json:"tvdb"`
-	Sizes    []int64 `json:"sizes"`
+	Provider string                `json:"provider"`
+	Query    libraryprovider.Query `json:"query"`
 }
 
 // searchCacheKey rend l'empreinte de la requête ; groupQuery a déjà trié et dédoublonné les tailles.
 func searchCacheKey(providerIdentity string, query libraryprovider.Query) string {
-	encoded, _ := json.Marshal(providerSearchKey{
-		Provider: providerIdentity, TMDBID: query.TMDBID, TVDBID: query.TVDBID, Sizes: query.Sizes,
-	})
+	encoded, _ := json.Marshal(providerSearchKey{Provider: providerIdentity, Query: query})
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])
 }
@@ -83,7 +82,8 @@ func lookupSearch(ctx context.Context, deps Deps, queryKey string) ([]librarypro
 	return releases, true
 }
 
-// storeSearch garde une réponse réussie ; un échec d'écriture est ignoré et ne change pas le résultat de l'étape.
+// storeSearch garde une réponse réussie ; après un échec d'écriture, l'ancienne réponse de la clé est retirée sans
+// changer le résultat de l'étape.
 func storeSearch(ctx context.Context, deps Deps, queryKey string, releases []libraryprovider.Release) {
 	cache := searchCacheOf(deps)
 	if cache == nil || ctx.Err() != nil || lockLost(ctx) {
@@ -94,7 +94,12 @@ func storeSearch(ctx context.Context, deps Deps, queryKey string, releases []lib
 		return
 	}
 	err = cache.PutProviderSearchCache(ctx, queryKey, items, deps.now())
-	if errors.Is(err, store.ErrProviderSearchCacheTooLarge) {
+	switch {
+	case err == nil:
+	case errors.Is(err, store.ErrProviderSearchCacheTooLarge):
 		slog.DebugContext(ctx, "provider search answer too large to cache", "bytes", len(items))
+	default:
+		slog.DebugContext(ctx, "provider search cache write failed", "error", err.Error())
+		_ = cache.DeleteProviderSearchCache(ctx, queryKey)
 	}
 }
