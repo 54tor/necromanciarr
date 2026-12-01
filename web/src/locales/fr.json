@@ -280,6 +280,11 @@
       "label": "Actualiser les recherches",
       "hint": "Interroge de nouveau le fournisseur et ignore les résultats mis en cache pendant 7 jours au plus."
     },
+    "stop": {
+      "label": "Arrêter",
+      "confirm": "Arrêter le job en cours ?",
+      "summary": "Les fichiers déjà cherchés gardent leur état."
+    },
     "noCounters": "Aucun élément",
     "result": "Voir le résultat",
     "resultOf": "Voir le résultat du job n° {id}",
@@ -315,7 +320,8 @@
     "state": {
       "running": "En cours",
       "done": "Terminé",
-      "failed": "En échec"
+      "failed": "En échec",
+      "cancelled": "Arrêté"
     },
     "counters": {
       "processed": "traités",
@@ -344,6 +350,7 @@
     "method_not_allowed": "Méthode non autorisée.",
     "stale_proposal": "Proposition périmée : relancez la vérification.",
     "not_configured": "Composant non configuré : voir l’onglet Démarrage.",
+    "job_not_running": "Ce job n’est plus en cours.",
     "stage_running": "Une étape est déjà en cours.",
     "inspection_busy": "Un examen des liens est encore en cours (montage lent ou figé) : réessayez plus tard.",
     "refused": "Action refusée : elle n’est pas permise pour cette proposition.",
@@ -639,6 +646,7 @@
     }
   },
   "jobs": {
+    "cancelled": "Tâche arrêtée.",
     "done": "Tâche terminée."
   },
   "volumes": {

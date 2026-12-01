@@ -431,4 +431,48 @@ describe('StagesView', () => {
 
     expect(wrapper.find('tbody tr').text()).not.toContain('cache')
   })
+
+  it('StagesView_showsTheStopButtonOnlyWhileAJobRuns', async () => {
+    installFakeApi({ 'GET /api/jobs': () => [job({ id: 2, state: 'done' })] })
+    const idleWrapper = mount(StagesView)
+    await flushPromises()
+
+    expect(idleWrapper.find('button[data-action="stop-job"]').exists()).toBe(false)
+
+    installFakeApi({ 'GET /api/jobs': () => [job({ id: 3 })] })
+    const runningWrapper = mount(StagesView)
+    await flushPromises()
+
+    expect(runningWrapper.find('button[data-action="stop-job"]').exists()).toBe(true)
+  })
+
+  it('StagesView_stopButtonCancelsTheRunningJobAfterConfirmation', async () => {
+    const calls = installFakeApi({
+      'GET /api/jobs': () => [job({ id: 3 })],
+      'POST /api/jobs/{id}/cancel': () => job({ id: 3, state: 'cancelled' }),
+    })
+    const wrapper = mount(StagesView, { attachTo: document.body })
+    await flushPromises()
+
+    await wrapper.find('button[data-action="stop-job"]').trigger('click')
+    await flushPromises()
+    expect(calls.some((call) => call.path === '/api/jobs/3/cancel')).toBe(false)
+    document.body
+      .querySelector<HTMLButtonElement>('[data-testid="confirm-dialog-confirm"]')
+      ?.click()
+    await flushPromises()
+    wrapper.unmount()
+
+    expect(calls.some((call) => call.path === '/api/jobs/3/cancel')).toBe(true)
+  })
+
+  it('StagesView_showsACancelledJobAsStoppedWithANeutralTone', async () => {
+    installFakeApi({ 'GET /api/jobs': () => [job({ id: 5, state: 'cancelled' })] })
+    const wrapper = mount(StagesView)
+    await flushPromises()
+
+    const pill = wrapper.find('[data-tone="muted"]')
+
+    expect(pill.text()).toContain('Arrêté')
+  })
 })

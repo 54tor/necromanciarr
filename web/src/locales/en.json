@@ -280,6 +280,11 @@
       "label": "Refresh searches",
       "hint": "Queries the provider again and ignores results cached for up to 7 days."
     },
+    "stop": {
+      "label": "Stop",
+      "confirm": "Stop the running job?",
+      "summary": "Files already searched keep their state."
+    },
     "noCounters": "No items",
     "result": "View result",
     "resultOf": "View the result of job #{id}",
@@ -315,7 +320,8 @@
     "state": {
       "running": "Running",
       "done": "Done",
-      "failed": "Failed"
+      "failed": "Failed",
+      "cancelled": "Stopped"
     },
     "counters": {
       "processed": "processed",
@@ -344,6 +350,7 @@
     "method_not_allowed": "Method not allowed.",
     "stale_proposal": "Proposal is stale: rerun the verification.",
     "not_configured": "Component not configured: see the Getting started tab.",
+    "job_not_running": "This job is no longer running.",
     "stage_running": "A stage is already running.",
     "inspection_busy": "A link inspection is still running (slow or stuck mount): try again later.",
     "refused": "Action refused: it is not allowed for this proposal.",
@@ -639,6 +646,7 @@
     }
   },
   "jobs": {
+    "cancelled": "Task stopped.",
     "done": "Task done."
   },
   "volumes": {

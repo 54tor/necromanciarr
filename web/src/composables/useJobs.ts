@@ -30,6 +30,7 @@ function announceFinished(previous: Job[], current: Job[]): void {
     lastFinished.value = job
     waiters.get(job.id)?.(job)
     if (job.state === 'done') toast.success(t('jobs.done'))
+    else if (job.state === 'cancelled') toast.info(t('jobs.cancelled'))
     else toast.error(messageForCode(job.error?.code ?? 'failure'))
   }
 }
@@ -74,6 +75,14 @@ export function useJobs() {
     }
   }
 
+  /** stop annule le job en cours puis relit les jobs pour afficher son état arrêté. */
+  async function stop(): Promise<void> {
+    const jobToStop = runningJob.value
+    if (!jobToStop) return
+    await call(() => api.cancelJob(jobToStop.id))
+    await refreshJobs()
+  }
+
   /** waitFor rend le job terminé, ou undefined après le délai ou au démontage de la vue (la chaîne s'arrête). */
   function waitFor(job: Job): Promise<Job | undefined> {
     return new Promise((resolve) => {
@@ -91,5 +100,5 @@ export function useJobs() {
 
   onScopeDispose(() => [...ownWaiters].forEach((jobId) => waiters.get(jobId)?.(undefined)))
 
-  return { jobs, runningJob, busy, unreachable, start, waitFor, refresh: refreshJobs }
+  return { jobs, runningJob, busy, unreachable, start, stop, waitFor, refresh: refreshJobs }
 }

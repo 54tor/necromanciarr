@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { LoaderCircle, Play, RefreshCw } from '@lucide/vue'
+import { LoaderCircle, Play, RefreshCw, Square } from '@lucide/vue'
 import { computed, h, onMounted, ref } from 'vue'
 import { api } from '@/api/endpoints'
 import type { Job, StageName } from '@/api/types'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import DataTable from '@/components/DataTable.vue'
 import PageToolbar from '@/components/PageToolbar.vue'
 import StageProgress from '@/components/StageProgress.vue'
@@ -30,11 +31,12 @@ import {
 } from '@/lib/stageSummary'
 import { warningText } from '@/lib/warnings'
 
-const { jobs, runningJob, busy, unreachable, start, refresh } = useJobs()
+const { jobs, runningJob, busy, unreachable, start, stop, refresh } = useJobs()
+const stopConfirmOpen = ref(false)
 
 const STAGES: readonly StageName[] = ['scan', 'match', 'verify', 'link', 'seed']
 const EMPTY_CELL = '—'
-const STATE_TONES = { running: 'info', done: 'ok', failed: 'fail' } as const
+const STATE_TONES = { running: 'info', done: 'ok', failed: 'fail', cancelled: 'muted' } as const
 
 const columns = computed<DataColumn<Job>[]>(() => [
   {
@@ -132,8 +134,25 @@ onMounted(refresh)
         >
           <RefreshCw aria-hidden="true" /> {{ t('stages.refresh.label') }}
         </Button>
+        <Button
+          v-if="runningJob"
+          variant="destructive"
+          data-action="stop-job"
+          data-scope="toolbar"
+          @click="stopConfirmOpen = true"
+        >
+          <Square aria-hidden="true" /> {{ t('stages.stop.label') }}
+        </Button>
       </template>
     </PageToolbar>
+    <ConfirmDialog
+      v-model:open="stopConfirmOpen"
+      :title="t('stages.stop.label')"
+      :description="t('stages.stop.confirm')"
+      :confirm-label="t('stages.stop.label')"
+      summary-key="stages.stop.summary"
+      @confirm="stop"
+    />
     <p class="text-sm text-muted-foreground" aria-live="polite" data-testid="job-state">
       <template v-if="unreachable">{{ t('stages.unknown') }}</template>
       <template v-else-if="runningJob">

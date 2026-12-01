@@ -146,4 +146,5 @@ export const api = {
     post<ConfigSnapshot>(`${itemPath(list, itemId)}/unset`),
   listJobs: () => request<Job[]>('GET', '/api/jobs'),
   getJob: (jobId: number) => request<Job>('GET', `/api/jobs/${jobId}`),
+  cancelJob: (jobId: number) => post<Job>(`/api/jobs/${jobId}/cancel`),
 }

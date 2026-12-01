@@ -16,6 +16,7 @@ describe('Errors', () => {
       'stale_proposal',
       'not_configured',
       'stage_running',
+      'job_not_running',
       'inspection_busy',
       'refused',
       'shutting_down',

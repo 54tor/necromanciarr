@@ -272,7 +272,7 @@ export interface ApiErrorBody {
   detail?: string
 }
 
-type JobState = 'running' | 'done' | 'failed'
+type JobState = 'running' | 'done' | 'failed' | 'cancelled'
 
 export interface JobProgress {
   done: number
