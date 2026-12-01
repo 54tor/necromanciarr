@@ -31,7 +31,7 @@ type candidateKey struct {
 	infohash, tracker string
 }
 
-// matchRun porte une exécution de Match : candidats connus, résultat de chaque enregistrement et état des fichiers.
+// matchRun porte une exécution de Match : torrents déjà enregistrés, résultat de chaque enregistrement et état des fichiers.
 type matchRun struct {
 	deps      Deps
 	result    *Result
@@ -43,7 +43,7 @@ type matchRun struct {
 }
 
 // runMatch périme chaque candidat dont un fichier a changé, puis cherche chez le fournisseur les fichiers sans état
-// valide, une requête par taille distincte, et note l'état de chaque fichier (found ou not_found) après avoir enregistré
+// valide, une requête par taille différente, et note l'état de chaque fichier (found ou not_found) après avoir enregistré
 // ses releases. Les fichiers que le fournisseur ne couvre pas sont ensuite cherchés chez les indexeurs (searchIndexers).
 func runMatch(ctx context.Context, deps Deps) (Result, error) {
 	var result Result
@@ -74,7 +74,7 @@ func runMatch(ctx context.Context, deps Deps) (Result, error) {
 	return result, errors.Join(searchErr, indexerErr, regroup(ctx, deps))
 }
 
-// newMatchRun lit les candidats et les états de recherche valides.
+// newMatchRun lit les torrents enregistrés et les états de recherche valides.
 func newMatchRun(ctx context.Context, deps Deps, result *Result, files []store.MediaFile, now time.Time) (*matchRun, error) {
 	states, err := fileStates(ctx, deps)
 	if err != nil {

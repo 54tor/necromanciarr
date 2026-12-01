@@ -160,7 +160,7 @@ func (openedStore *Store) MarkChangedCandidatesStale(ctx context.Context, now ti
 	return marked, nil
 }
 
-// forgetSearchesOfNewlyStale efface l'état de recherche des fichiers des candidats que changedCandidates va périmer ;
+// forgetSearchesOfNewlyStale efface l'état de recherche des fichiers des torrents que changedCandidates va périmer ;
 // un candidat déjà stale est exclu, son fichier n'est donc pas recherché à chaque exécution.
 func forgetSearchesOfNewlyStale(ctx context.Context, transaction *sql.Tx) error {
 	_, err := transaction.ExecContext(ctx, `DELETE FROM file_searches WHERE media_file_id IN (

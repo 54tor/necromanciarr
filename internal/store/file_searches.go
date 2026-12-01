@@ -45,7 +45,7 @@ WHERE file_searches.provider = ? AND file_searches.size = media_files.size`, pro
 	if err != nil {
 		return nil, fmt.Errorf("list file searches: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	statesByFile := map[int64]FileSearchState{}
 	for rows.Next() {
 		var mediaFileID int64

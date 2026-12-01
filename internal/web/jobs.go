@@ -79,7 +79,7 @@ var errJobNotFound = newAPIError(http.StatusNotFound, errorCodeNotFound, i18n.Me
 // errJobNotRunning : le job est déjà fini, il n'y a rien à arrêter.
 var errJobNotRunning = newAPIError(http.StatusConflict, errorCodeJobNotRunning, i18n.Message{Key: i18n.KeyErrorWebJobNotRunning})
 
-// errJobCancelled est la cause d'annulation d'un job arrêté par cancel, distincte de l'arrêt du serveur.
+// errJobCancelled est la cause d'annulation d'un job arrêté par cancel, différente de l'arrêt du serveur.
 var errJobCancelled = errors.New("job cancelled")
 
 // errShuttingDown : le serveur s'arrête, aucun job ne démarre plus (WaitGroup.Go après Wait serait une course).
