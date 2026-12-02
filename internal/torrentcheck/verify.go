@@ -126,6 +126,21 @@ func (verifier Verifier) Coverage(ctx context.Context, torrent *Torrent, source 
 	return buildReport(torrent, state), err
 }
 
+// PresenceReport rend le rapport d'une couverture qui ne lit aucun octet : une pièce dont tous les fichiers sont
+// présents compte vérifiée, les autres sont bloquées par absence ; MediaComplete suit la règle de Coverage.
+func PresenceReport(torrent *Torrent, source Source) Report {
+	state := newScanState()
+	for pieceIndex := range torrent.Pieces {
+		_, absentFileIndexes := pieceSegments(torrent, source, pieceIndex)
+		if len(absentFileIndexes) > 0 {
+			state.recordAbsence(pieceIndex, absentFileIndexes)
+			continue
+		}
+		state.verified[pieceIndex] = struct{}{}
+	}
+	return buildReport(torrent, state)
+}
+
 func (verifier Verifier) scan(ctx context.Context, torrent *Torrent, source Source, pieceIndexes []int, state *scanState) ([]int, error) {
 	buffer := make([]byte, readChunkSize)
 	var verified []int

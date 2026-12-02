@@ -30,6 +30,8 @@ type ProposalDetails struct {
 	Seedable          *bool           `json:"seedable,omitempty"`
 	AnnounceSource    string          `json:"announce_source,omitempty"`
 	Source            string          `json:"source"`
+	// VerifyMode vaut fast quand le candidat a été accepté sur ses seules tailles ; absent en full.
+	VerifyMode string `json:"verify_mode,omitempty"`
 }
 
 // ExclusionAnnexHashFailed : un fichier annexe de la bibliothèque, de même taille, a une pièce au SHA1 faux ; il n'est
@@ -92,6 +94,16 @@ func classify(torrent *torrentcheck.Torrent, assignment matcher.Assignment, sour
 	if len(suspects) > 0 && decided.kind != "" {
 		decided.warnings = append(decided.warnings, countMessage(i18n.KeyWarningAnnexHashFailed, len(suspects)))
 	}
+	return decided
+}
+
+// notHashed marque un verdict du mode fast : le contenu n'a pas été haché, seules les tailles concordent.
+func notHashed(decided verdict) verdict {
+	if decided.kind == "" {
+		return decided
+	}
+	decided.warnings = append(decided.warnings, i18n.Message{Key: i18n.KeyWarningNotHashed})
+	decided.details.VerifyMode = string(VerifyModeFast)
 	return decided
 }
 

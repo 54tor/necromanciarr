@@ -179,6 +179,9 @@ func missingNfos(torrent *torrentcheck.Torrent, assignment matcher.Assignment, s
 func (run candidateRun) completeNfos(ctx context.Context, candidate store.Candidate, torrent *torrentcheck.Torrent,
 	assignment matcher.Assignment, source compositeSource,
 ) (compositeSource, error) {
+	if run.isFast() {
+		return source, nil
+	}
 	missing := missingNfos(torrent, assignment, source)
 	if len(missing) == 0 {
 		return source, nil

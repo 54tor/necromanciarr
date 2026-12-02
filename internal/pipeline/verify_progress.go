@@ -21,6 +21,9 @@ const (
 func (run candidateRun) cover(ctx context.Context, candidate store.Candidate, torrent *torrentcheck.Torrent,
 	source compositeSource,
 ) (torrentcheck.Report, bool, error) {
+	if run.isFast() {
+		return presenceCover(torrent, source)
+	}
 	tracker, err := run.newProgressTracker(ctx, candidate.ID, len(torrent.Pieces))
 	if err != nil {
 		return torrentcheck.Report{}, false, err
@@ -164,20 +167,26 @@ func (tracker *progressTracker) save(ctx context.Context) error {
 	}, tracker.deps.now())
 }
 
-// completedVerification traduit le rapport final : toutes les pièces sont contrôlées, seules celles dont le SHA1
-// concorde sont vérifiées.
-func completedVerification(candidateID int64, report torrentcheck.Report) store.Verification {
+// completedVerification traduit le rapport final : en full, toutes les pièces sont contrôlées et seules celles dont le
+// SHA1 concorde sont vérifiées ; en fast, aucune pièce n'a été hachée, les bitsets restent à zéro.
+func completedVerification(candidateID int64, report torrentcheck.Report, mode store.VerificationMode) store.Verification {
 	checked, verified := newBitset(report.TotalPieces), newBitset(report.TotalPieces)
+	if mode != store.VerificationModeFast {
+		markHashedPieces(checked, verified, report)
+	}
+	return store.Verification{
+		CandidateID: candidateID, TotalPieces: report.TotalPieces, VerifiedPieces: report.VerifiedPieces,
+		CheckedBitset: checked, VerifiedBitset: verified, MediaComplete: report.MediaComplete,
+		Percent: percentOf(report.VerifiedPieces, report.TotalPieces), State: store.VerificationComplete, Mode: mode,
+	}
+}
+
+func markHashedPieces(checked, verified []byte, report torrentcheck.Report) {
 	for pieceIndex := range report.TotalPieces {
 		setBit(checked, pieceIndex)
 	}
 	for pieceIndex := range report.VerifiedSet() {
 		setBit(verified, pieceIndex)
-	}
-	return store.Verification{
-		CandidateID: candidateID, TotalPieces: report.TotalPieces, VerifiedPieces: report.VerifiedPieces,
-		CheckedBitset: checked, VerifiedBitset: verified, MediaComplete: report.MediaComplete,
-		Percent: percentOf(report.VerifiedPieces, report.TotalPieces), State: store.VerificationComplete,
 	}
 }
 

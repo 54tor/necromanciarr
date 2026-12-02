@@ -658,3 +658,35 @@ func TestCoverage_failedPiecesListOnlyHashedMismatches(t *testing.T) {
 		t.Fatalf("gotValue %+v, expectedValue piece 3 failed and piece 2 only missing", report)
 	}
 }
+
+func TestPresenceReport_countsPresentPiecesWithoutReading(t *testing.T) {
+	parsed := parseStandardTorrent(t)
+	inner := sourceFromFiles(standardFiles())
+	delete(inner.contents, indexNfo)
+	delete(inner.contents, indexEmpty)
+	inner.contents[indexBonus][0] ^= 0xFF
+	source := &recordingSource{inner: inner, failOnFile: -1}
+
+	valeurObtenue := PresenceReport(parsed, source)
+
+	valeurAttendue := Report{VerifiedPieces: 4, TotalPieces: 5, MissingPieces: []int{2}, MediaComplete: true}
+	isExpected := valeurObtenue.VerifiedPieces == valeurAttendue.VerifiedPieces && valeurObtenue.TotalPieces == valeurAttendue.TotalPieces &&
+		slices.Equal(valeurObtenue.MissingPieces, valeurAttendue.MissingPieces) && len(valeurObtenue.FailedPieces) == 0 &&
+		valeurObtenue.MediaComplete
+	if !isExpected || len(source.reads) != 0 {
+		t.Fatalf("valeurObtenue %+v with %d reads, valeurAttendue %+v without any read", valeurObtenue, len(source.reads), valeurAttendue)
+	}
+}
+
+func TestPresenceReport_absentMediaIsNotComplete(t *testing.T) {
+	parsed := parseStandardTorrent(t)
+	source := sourceFromFiles(standardFiles())
+	delete(source.contents, indexBonus)
+
+	valeurObtenue := PresenceReport(parsed, source)
+
+	valeurAttendue := []int{3, 4}
+	if valeurObtenue.MediaComplete || !slices.Equal(valeurObtenue.MissingPieces, valeurAttendue) {
+		t.Fatalf("valeurObtenue %+v, valeurAttendue incomplete media with pieces %v missing", valeurObtenue, valeurAttendue)
+	}
+}

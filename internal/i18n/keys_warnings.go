@@ -8,6 +8,7 @@ const (
 	KeyWarningAnnexHashFailed              Key = "warning.annex_hash_failed"
 	KeyWarningPackMediaAbsent              Key = "warning.pack_media_absent"
 	KeyWarningAnnexPiecesNotProven         Key = "warning.annex_pieces_not_proven"
+	KeyWarningNotHashed                    Key = "warning.not_hashed"
 	KeyWarningApplicationFailed            Key = "warning.application_failed"
 	KeyWarningApplicationFailedCrossDevice Key = "warning.application_failed.cross_device"
 	KeyWarningApplicationFailedNoLinkDir   Key = "warning.application_failed.no_link_dir"
@@ -52,7 +53,7 @@ const (
 
 var warningKeys = []Key{
 	KeyWarningIncompleteAfterRecheck, KeyWarningCrossSeedNotifyFailed, KeyWarningSourcesChanged,
-	KeyWarningAnnexHashFailed, KeyWarningPackMediaAbsent, KeyWarningAnnexPiecesNotProven,
+	KeyWarningAnnexHashFailed, KeyWarningPackMediaAbsent, KeyWarningAnnexPiecesNotProven, KeyWarningNotHashed,
 	KeyWarningApplicationFailed, KeyWarningApplicationFailedCrossDevice, KeyWarningApplicationFailedNoLinkDir,
 	KeyWarningApplicationFailedKindRefused, KeyWarningApplicationFailedDetail, KeyWarningPausedIncompleteAfterRecheck,
 	KeyWarningRecheckFailed, KeyWarningNoClientRecheck, KeyWarningLinkNotRecorded,

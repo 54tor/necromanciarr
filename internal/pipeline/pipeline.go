@@ -177,6 +177,8 @@ type Deps struct {
 	CrossSeed        crossseed.Behavior
 	ProgressEvery    int
 	ProgressInterval time.Duration
+	// VerifyMode est le mode de Verify quand le contexte n'en pose aucun (WithVerifyMode) ; vide vaut full.
+	VerifyMode VerifyMode
 	// PartialMaxMissingPercent plafonne la part de pièces manquantes d'un partial_annex ou partial_pack (nil = sans
 	// plafond) : au-delà, le verdict est mis de côté au lieu de devenir une proposition.
 	PartialMaxMissingPercent *float64

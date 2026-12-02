@@ -62,7 +62,10 @@ func runVerify(ctx context.Context, deps Deps) (Result, error) {
 	if err != nil {
 		return result, err
 	}
-	run := candidateRun{deps: deps, result: &result, mediaByID: map[int64]store.MediaFile{}, budget: deps.Sources.NewBudget()}
+	run := candidateRun{
+		deps: deps, result: &result, mediaByID: map[int64]store.MediaFile{}, budget: deps.Sources.NewBudget(),
+		mode: deps.verifyMode(ctx),
+	}
 	for _, mediaFile := range mediaFiles {
 		run.mediaByID[mediaFile.ID] = mediaFile
 	}
@@ -98,6 +101,8 @@ type candidateRun struct {
 	budget *sources.Budget
 	// candidateIndex et candidateCount situent le candidat en cours dans la progression publiée.
 	candidateIndex, candidateCount int
+	// mode est le mode de vérification de toute l'exécution.
+	mode VerifyMode
 }
 
 func (run candidateRun) verify(ctx context.Context, candidate store.Candidate) error {
@@ -299,7 +304,7 @@ func parseCandidateTorrent(raw []byte, candidate store.Candidate) (*torrentcheck
 func (run candidateRun) assign(ctx context.Context, candidate store.Candidate, torrent *torrentcheck.Torrent,
 	local []store.MediaFile, opener *fileOpener,
 ) (matcher.Assignment, bool, error) {
-	options := matcher.Options{Budget: run.deps.ReadBudget, Limiter: run.deps.ReadLimiter}
+	options := matcher.Options{Budget: run.deps.ReadBudget, Limiter: run.deps.ReadLimiter, SizeOnly: run.isFast()}
 	assignment, err := options.Assign(ctx, torrent, local, opener.readerAt)
 	switch {
 	case err == nil:
@@ -357,7 +362,10 @@ func (run candidateRun) finish(ctx context.Context, candidate store.Candidate, a
 		return run.markStale(ctx, candidate)
 	}
 	decided := classify(torrent, assignment, source, report)
-	verification := completedVerification(candidate.ID, report)
+	if run.isFast() {
+		decided = notHashed(decided)
+	}
+	verification := completedVerification(candidate.ID, report, run.storeMode())
 	if decided.ineligible != "" {
 		if err := run.deps.Store.SaveVerification(ctx, verification, run.deps.now()); err != nil {
 			return err
@@ -370,6 +378,9 @@ func (run candidateRun) finish(ctx context.Context, candidate store.Candidate, a
 	}
 	run.result.Verified++
 	run.result.Processed++
+	if run.isFast() {
+		run.result.count(ReasonFastVerified, 1)
+	}
 	return run.propose(ctx, candidate, decided)
 }
 

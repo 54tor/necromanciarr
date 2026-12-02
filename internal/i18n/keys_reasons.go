@@ -31,6 +31,7 @@ const (
 	KeyReasonIdentityUnproven            Key = "reason.identity_unproven"
 	KeyReasonClientPathUnmapped          Key = "reason.client_path_unmapped"
 	KeyReasonRemoteUnavailable           Key = "reason.remote_unavailable"
+	KeyReasonFastVerified                Key = "reason.fast_verified"
 	KeyReasonMediaHashFailed             Key = "reason.media_hash_failed"
 	KeyReasonMediaNotVerified            Key = "reason.media_not_verified"
 	KeyReasonMissingFileRemoved          Key = "reason.missing_file_removed"
@@ -104,7 +105,7 @@ var reasonKeys = []Key{
 	KeyReasonCrossseedNotifyFailed, KeyReasonDestinationConflict, KeyReasonEmptyRootNotPruned, KeyReasonIncompleteAfterRecheck,
 	KeyReasonInfohashMismatch, KeyReasonInvalidTorrent, KeyReasonLinkChanged, KeyReasonLinkDirOverlapsLibrary,
 	KeyReasonLinkFailed, KeyReasonLinkKindRefused, KeyReasonLinkRootUnusable, KeyReasonLibraryRootUnavailable,
-	KeyReasonIdentityUnproven, KeyReasonClientPathUnmapped, KeyReasonRemoteUnavailable, KeyReasonMediaHashFailed,
+	KeyReasonIdentityUnproven, KeyReasonClientPathUnmapped, KeyReasonRemoteUnavailable, KeyReasonFastVerified, KeyReasonMediaHashFailed,
 	KeyReasonMediaNotVerified, KeyReasonMissingFileRemoved, KeyReasonMissingPiecesAboveCap, KeyReasonNfoFetchFailed,
 	KeyReasonNoExactSize, KeyReasonNoFileMatched, KeyReasonNoLinkDirOnSameDevice,
 	KeyReasonNotATorrentProposal, KeyReasonNotLinked, KeyReasonNotPausedAfterAdd, KeyReasonNoVerifiedAssignment,
