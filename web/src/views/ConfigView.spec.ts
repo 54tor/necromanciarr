@@ -574,6 +574,20 @@ describe('ConfigView', () => {
       expect(written?.body).toEqual({ value: 'native' })
     })
 
+    it('ConfigView offers fast and full as the only verifyMode values', async () => {
+      const snapshot = settingsWith('verifyMode', { value: 'fast', origin: 'default' })
+
+      await saveSetting(snapshot, 'verifyMode', async () => {
+        const select = bodyElement<HTMLSelectElement>('config-field-verifyMode')!
+        expect(select.tagName).toBe('SELECT')
+        expect(Array.from(select.options).map((option) => option.value)).toEqual([
+          '',
+          'fast',
+          'full',
+        ])
+      })
+    })
+
     it('ConfigView édite la déduplication par champs et convertit la durée', async () => {
       const dedupe = {
         torrentRoots: ['/data/torrents'],

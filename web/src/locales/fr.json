@@ -275,6 +275,11 @@
     "unknown": "État inconnu.",
     "running": "Une étape est en cours ({action} n° {id}).",
     "unreachable": "Serveur injoignable : l’état de l’étape n’est plus à jour. Nouvelle tentative toutes les 2 secondes.",
+    "verifyMode": {
+      "label": "Mode de vérification",
+      "fast": "Rapide : tailles seulement",
+      "full": "Complet : hachage des pièces"
+    },
     "runStage": "Lancer l’étape {title}",
     "cachedSearches": "{count} recherche servie par le cache | {count} recherche servie par le cache | {count} recherches servies par le cache",
     "refresh": {
@@ -854,7 +859,8 @@
       "type": "Type",
       "url": "Adresse (URL)",
       "user": "Utilisateur",
-      "verify": "Vérification"
+      "verify": "Vérification",
+      "verifyMode": "Mode de vérification"
     },
     "help": {
       "announce": "Une URL par ligne ; elles contiennent la passkey.",

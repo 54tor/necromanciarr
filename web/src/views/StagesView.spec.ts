@@ -109,6 +109,91 @@ describe('StagesView', () => {
     expect(wrapper.text()).toContain('propositions créées')
   })
 
+  describe('verify mode selector', () => {
+    const configWithVerifyMode = (value: string) => ({
+      settings: {
+        verifyMode: { value, origin: 'default', locked: false, secret: false, set: true },
+      },
+      lists: {},
+      orphans: [],
+      restartRequired: false,
+      reloadPending: false,
+    })
+
+    it('StagesView_preselectsTheVerifyModeSetting', async () => {
+      installFakeApi({ 'GET /api/jobs': [], 'GET /api/config': configWithVerifyMode('full') })
+      const wrapper = mount(StagesView)
+      await flushPromises()
+
+      const select = wrapper.get<HTMLSelectElement>('[data-testid="verify-mode"]')
+      expect(select.element.value).toBe('full')
+      expect(Array.from(select.element.options).map((option) => option.value)).toEqual([
+        'fast',
+        'full',
+      ])
+    })
+
+    it('StagesView_labelsTheVerifyModeSelectorForAssistiveTechnology', async () => {
+      installFakeApi({ 'GET /api/jobs': [], 'GET /api/config': configWithVerifyMode('fast') })
+      const wrapper = mount(StagesView)
+      await flushPromises()
+
+      const select = wrapper.get('[data-testid="verify-mode"]')
+      const label = wrapper.get(`label[for="${select.attributes('id')}"]`)
+      expect(label.text()).not.toBe('')
+    })
+
+    it('StagesView_sendsTheSelectedVerifyModeWhenVerifyStarts', async () => {
+      const calls = installFakeApi({
+        'GET /api/jobs': [],
+        'GET /api/config': configWithVerifyMode('fast'),
+        'POST /api/stages/{stage}/run': () => job({ id: 5 }),
+      })
+      const wrapper = mount(StagesView)
+      await flushPromises()
+
+      await wrapper.get('[data-testid="verify-mode"]').setValue('full')
+      await wrapper.get('button[data-stage="verify"]').trigger('click')
+      await flushPromises()
+
+      const lastCall = calls.at(-1)
+      expect(lastCall?.path).toBe('/api/stages/verify/run')
+      expect(lastCall?.query.get('mode')).toBe('full')
+    })
+
+    it('StagesView_sendsNoModeWhenTheSelectorIsUntouched', async () => {
+      const calls = installFakeApi({
+        'GET /api/jobs': [],
+        'GET /api/config': configWithVerifyMode('full'),
+        'POST /api/stages/{stage}/run': () => job({ id: 5 }),
+      })
+      const wrapper = mount(StagesView)
+      await flushPromises()
+
+      await wrapper.get('button[data-stage="verify"]').trigger('click')
+      await flushPromises()
+
+      expect(calls.at(-1)?.query.has('mode')).toBe(false)
+    })
+
+    it('StagesView_doesNotSendAModeForTheOtherStages', async () => {
+      const calls = installFakeApi({
+        'GET /api/jobs': [],
+        'GET /api/config': configWithVerifyMode('fast'),
+        'POST /api/stages/{stage}/run': () => job({ id: 5 }),
+      })
+      const wrapper = mount(StagesView)
+      await flushPromises()
+
+      await wrapper.get('[data-testid="verify-mode"]').setValue('full')
+      await wrapper.get('button[data-stage="scan"]').trigger('click')
+      await flushPromises()
+
+      expect(calls.at(-1)?.path).toBe('/api/stages/scan/run')
+      expect(calls.at(-1)?.query.has('mode')).toBe(false)
+    })
+  })
+
   it('StagesView_explainsA409StageRunning', async () => {
     installFakeApi({
       'GET /api/jobs': [],

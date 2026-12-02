@@ -2,7 +2,7 @@
 import { LoaderCircle, Play, RefreshCw, Square } from '@lucide/vue'
 import { computed, h, onMounted, ref } from 'vue'
 import { api } from '@/api/endpoints'
-import type { Job, StageName } from '@/api/types'
+import type { Job, StageName, VerifyMode } from '@/api/types'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import DataTable from '@/components/DataTable.vue'
 import PageToolbar from '@/components/PageToolbar.vue'
@@ -105,25 +105,62 @@ function jobKey(job: Job): string {
   return String(job.id)
 }
 
-onMounted(refresh)
+const DEFAULT_VERIFY_MODE: VerifyMode = 'fast'
+const verifyMode = ref<VerifyMode>(DEFAULT_VERIFY_MODE)
+const verifyModeChanged = ref(false)
+const verifyModeId = 'stages-verify-mode'
+
+async function preselectVerifyMode(): Promise<void> {
+  try {
+    const configuredMode = (await api.getConfig()).settings?.verifyMode?.value
+    if (configuredMode === 'fast' || configuredMode === 'full') verifyMode.value = configuredMode
+  } catch {
+    // Réglage illisible : « fast » reste affiché et aucun mode n'est envoyé tant que le choix n'est pas changé.
+  }
+}
+
+function runStage(stage: StageName): Promise<Job> {
+  const isChosenVerify = stage === 'verify' && verifyModeChanged.value
+  return api.runStage(stage, isChosenVerify ? { mode: verifyMode.value } : {})
+}
+
+onMounted(() => {
+  void refresh()
+  void preselectVerifyMode()
+})
 </script>
 
 <template>
   <section class="grid gap-4">
     <PageToolbar>
       <template #actions>
-        <Button
-          v-for="stage in STAGES"
-          :key="stage"
-          data-action="run"
-          data-scope="toolbar"
-          :data-stage="stage"
-          :disabled="busy"
-          :aria-label="t('stages.runStage', { title: t(`stages.names.${stage}`) })"
-          @click="start(() => api.runStage(stage))"
-        >
-          <Play aria-hidden="true" /> {{ t(`stages.names.${stage}`) }}
-        </Button>
+        <template v-for="stage in STAGES" :key="stage">
+          <label v-if="stage === 'verify'" :for="verifyModeId" class="text-sm">
+            {{ t('stages.verifyMode.label') }}
+          </label>
+          <select
+            v-if="stage === 'verify'"
+            :id="verifyModeId"
+            v-model="verifyMode"
+            data-testid="verify-mode"
+            class="h-9 rounded-md border border-input bg-background px-2 text-sm"
+            :disabled="busy"
+            @change="verifyModeChanged = true"
+          >
+            <option value="fast">{{ t('stages.verifyMode.fast') }}</option>
+            <option value="full">{{ t('stages.verifyMode.full') }}</option>
+          </select>
+          <Button
+            data-action="run"
+            data-scope="toolbar"
+            :data-stage="stage"
+            :disabled="busy"
+            :aria-label="t('stages.runStage', { title: t(`stages.names.${stage}`) })"
+            @click="start(() => runStage(stage))"
+          >
+            <Play aria-hidden="true" /> {{ t(`stages.names.${stage}`) }}
+          </Button>
+        </template>
         <Button
           variant="outline"
           data-action="refresh-searches"

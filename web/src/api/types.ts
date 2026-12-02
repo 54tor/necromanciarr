@@ -196,6 +196,8 @@ interface HeldCandidate {
   total_pieces: number
 }
 
+/** Mode de l'étape verify : `fast` compare les tailles, `full` hache chaque pièce. */
+export type VerifyMode = 'fast' | 'full'
 export type StageName = 'scan' | 'match' | 'verify' | 'link' | 'seed'
 
 export interface StageResult {

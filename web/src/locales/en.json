@@ -275,6 +275,11 @@
     "unknown": "State unknown.",
     "running": "A stage is running ({action} #{id}).",
     "unreachable": "Server unreachable: the stage state is no longer up to date. Retrying every 2 seconds.",
+    "verifyMode": {
+      "label": "Verification mode",
+      "fast": "Fast: sizes only",
+      "full": "Full: hash every piece"
+    },
     "runStage": "Run the {title} stage",
     "cachedSearches": "{count} searches served from the cache | {count} search served from the cache | {count} searches served from the cache",
     "refresh": {
@@ -854,7 +859,8 @@
       "type": "Type",
       "url": "URL",
       "user": "User",
-      "verify": "Verification"
+      "verify": "Verification",
+      "verifyMode": "Verification mode"
     },
     "help": {
       "announce": "One URL per line; they contain the passkey.",

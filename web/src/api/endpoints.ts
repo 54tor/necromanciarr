@@ -1,5 +1,6 @@
 import { request } from './client'
 import type {
+  VerifyMode,
   AuthSession,
   CeremonyResponse,
   ConfigSnapshot,
@@ -89,6 +90,14 @@ function linkQueryOf(filters: LinkFilters): string {
   return text ? `?${text}` : ''
 }
 
+function runQueryOf(options: { refresh?: boolean; mode?: VerifyMode }): string {
+  const query = new URLSearchParams()
+  if (options.refresh) query.set('refresh', '1')
+  if (options.mode) query.set('mode', options.mode)
+  const text = query.toString()
+  return text ? `?${text}` : ''
+}
+
 export const api = {
   status: () => request<Status>('GET', '/api/status'),
   listProposals: (filters: ProposalFilters = {}) =>
@@ -103,8 +112,8 @@ export const api = {
   force: (proposalId: number) =>
     post<ForceResult>(`/api/proposals/${proposalId}/force`, { confirm: true }),
   acceptGroup: (groupId: number) => post<GroupResult>(`/api/groups/${groupId}/accept`),
-  runStage: (stage: StageName, options: { refresh?: boolean } = {}) =>
-    post<Job>(`/api/stages/${stage}/run${options.refresh ? '?refresh=1' : ''}`),
+  runStage: (stage: StageName, options: { refresh?: boolean; mode?: VerifyMode } = {}) =>
+    post<Job>(`/api/stages/${stage}/run${runQueryOf(options)}`),
   dedupePlan: () => post<Job>('/api/dedupe/plan'),
   dedupeApply: (proposalId: number, dryRun: boolean, acceptPending: boolean) =>
     post<Job>(`/api/dedupe/${proposalId}/apply`, {

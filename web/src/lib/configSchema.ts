@@ -29,6 +29,7 @@ export interface FieldSpec {
 
 const LINK_KINDS = ['symlink', 'hardlink', 'reflink'] as const
 const DEDUPE_VERIFY_MODES = ['auto', 'full', 'sampled', 'hash'] as const
+const VERIFY_MODES = ['fast', 'full'] as const
 const CROSS_SEED_MODES = ['auto', 'delegate', 'native', 'off'] as const
 const LANGUAGES = ['fr', 'en'] as const
 const SFTP_EXEC_MODES = ['auto', 'off', 'required'] as const
@@ -136,6 +137,7 @@ export const SETTING_SCHEMAS: Readonly<Record<string, FieldSpec>> = {
   linkCategory: text('linkCategory'),
   crossSeedUrl: text('crossSeedUrl'),
   crossSeedApiKey: text('crossSeedApiKey', true),
+  verifyMode: select('verifyMode', VERIFY_MODES),
   crossSeedMode: select('crossSeedMode', CROSS_SEED_MODES),
   seedTags: lines('seedTags'),
   partialMaxMissingPercent: number('partialMaxMissingPercent'),

@@ -54,6 +54,8 @@ Processes each `matched` or `fetched` candidate one by one.
 5. **Coverage**: each piece whose files are all available is hashed with SHA1 and compared with the `.torrent`. The bytes of a piece straddling an absent file are never counted as owned. Reading goes through the `readBytesPerSecond` limiter; progress is recorded every 64 pieces or 5 seconds.
 6. **Verdict**: see the table of kinds. A present media file with a piece whose SHA1 is wrong makes the candidate `failed` (`media_hash_failed`) without a proposal; a present annex in that case is excluded from the association and the link (`annex_hash_failed`) and the client will download it. The files are verified again at the end: if they changed during reading, the candidate is `stale`.
 
+**Modes** (`verifyMode`, `fast` by default; `--mode` on the command, `?mode=` on the route, the selector of the Stages page for a single run): `full` applies steps 3 to 6 above. In `fast`, a candidate is validated on matching file sizes alone: no media byte is read or hashed. This does not prove the content: a different file of the same size is accepted, and several local files of the same size stay a `conflict` dispute. The proposal carries the warning "content not hashed: only the sizes match" and `verify_mode: "fast"` in its details. A later `full` run then hashes the candidates validated in `fast` whose proposal is not applied; a wrong media hash makes them `failed`, and an interrupted rehash resumes at the next `full` run. Seed never asks the client to skip its recheck (`skip_checking`) for a candidate validated in `fast`.
+
 A failed local read (`read_error`) does not change the candidate's state: its recorded verification serves as the resume point on rerun.
 
 ## Proposal kinds
