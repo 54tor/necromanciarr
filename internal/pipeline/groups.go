@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"necromanciarr/internal/crossseed"
+	"necromanciarr/internal/i18n"
 	"necromanciarr/internal/store"
 )
 
@@ -121,8 +122,8 @@ func parseDetails(proposal store.Proposal) ProposalDetails {
 }
 
 // electPrimary garde une principale choisie par l'opérateur tant qu'elle reste ouverte ; sinon élit la proposition full
-// ouverte au plus fort pourcentage, à égalité le plus petit candidat. Un groupe sans full n'a pas de principale.
-// Renvoie le candidat de la principale (0 si aucune).
+// ouverte la mieux classée (ranksBefore). Un groupe sans full n'a pas de principale. Renvoie le candidat de la
+// principale (0 si aucune).
 func (group proposalGroup) electPrimary(ctx context.Context, deps Deps) (int64, error) {
 	current := group.currentPrimary()
 	if current.ID != 0 && current.PrimarySource == store.PrimaryOperator && current.Kind == store.ProposalFull {
@@ -154,19 +155,29 @@ func (group proposalGroup) currentPrimary() store.Proposal {
 
 func (group proposalGroup) bestFull() store.Proposal {
 	var best store.Proposal
-	var bestPercent float64
+	var bestDetails ProposalDetails
 	for _, member := range group.members {
 		proposal, details, found := group.mainProposal(member.ID)
 		if !found || proposal.Kind != store.ProposalFull || !isOpenDecision(proposal.Decision) {
 			continue
 		}
-		isBetter := best.ID == 0 || details.Percent > bestPercent ||
-			(details.Percent == bestPercent && proposal.CandidateID < best.CandidateID)
-		if isBetter {
-			best, bestPercent = proposal, details.Percent
+		if best.ID == 0 || ranksBefore(proposal, details, best, bestDetails) {
+			best, bestDetails = proposal, details
 		}
 	}
 	return best
+}
+
+// ranksBefore ordonne deux full ouvertes : plus fort pourcentage, puis hachée avant fast, puis plus petit candidat.
+func ranksBefore(proposal store.Proposal, details ProposalDetails, best store.Proposal, bestDetails ProposalDetails) bool {
+	if details.Percent != bestDetails.Percent {
+		return details.Percent > bestDetails.Percent
+	}
+	isHashed, isBestHashed := details.VerifyMode == "", bestDetails.VerifyMode == ""
+	if isHashed != isBestHashed {
+		return isHashed
+	}
+	return proposal.CandidateID < best.CandidateID
 }
 
 // ensureConflict liste chaque torrent d'un groupe dès que deux d'entre eux ont une proposition. Un litige en attente
@@ -265,11 +276,16 @@ func (group proposalGroup) ensureCrossSeeds(ctx context.Context, deps Deps, resu
 		if !isExtraFull {
 			continue
 		}
-		created, err := upsertProposal(ctx, deps, store.Proposal{CandidateID: member.ID, GroupID: group.groupID, Kind: store.ProposalCrossSeed},
-			ProposalDetails{
-				Percent: details.Percent, VerifiedPieces: details.VerifiedPieces, TotalPieces: details.TotalPieces,
-				ExcludedFiles: details.ExcludedFiles,
-			})
+		var warnings []i18n.Message
+		if details.VerifyMode == string(VerifyModeFast) {
+			warnings = []i18n.Message{{Key: i18n.KeyWarningNotHashed}}
+		}
+		created, err := upsertProposal(ctx, deps, store.Proposal{
+			CandidateID: member.ID, GroupID: group.groupID, Kind: store.ProposalCrossSeed, Warnings: warnings,
+		}, ProposalDetails{
+			Percent: details.Percent, VerifiedPieces: details.VerifiedPieces, TotalPieces: details.TotalPieces,
+			ExcludedFiles: details.ExcludedFiles, VerifyMode: details.VerifyMode,
+		})
 		if err != nil {
 			return err
 		}

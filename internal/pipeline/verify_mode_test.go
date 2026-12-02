@@ -2,10 +2,12 @@ package pipeline
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"testing"
 
+	"necromanciarr/internal/crossseed"
 	"necromanciarr/internal/i18n"
 	"necromanciarr/internal/libraryprovider"
 	"necromanciarr/internal/store"
@@ -360,5 +362,41 @@ func TestVerify_fullRehashClearsTheNotHashedMarkOfAnAcceptedVerdict(t *testing.T
 	valeurObtenue := proposal.Decision
 	if valeurObtenue != valeurAttendue || !verdictProposalsAreHashed(t, []store.Proposal{proposal}) {
 		t.Fatalf("valeurObtenue %s %+v ; valeurAttendue %s without the not-hashed mark", valeurObtenue, proposal, valeurAttendue)
+	}
+}
+
+func TestNativeCrossSeed_fastMemberCarriesTheNotHashedMark(t *testing.T) {
+	fixture := newVerifyFixture(t)
+	fixture.crossSeed = crossseed.Native
+	fixture.addCandidate("Movie.2020", "tracker-a", movieOnly())
+	second := fixture.addCandidate("Movie.2020", "tracker-b", movieOnly())
+
+	fixture.runWithMode(context.Background(), VerifyModeFast)
+
+	member := fixture.proposalOf(second.ID, store.ProposalCrossSeed)
+	valeurAttendue := "fast"
+	valeurObtenue := decodeDetails(t, member).VerifyMode
+	if valeurObtenue != valeurAttendue || !hasWarning(member, i18n.KeyWarningNotHashed) {
+		t.Fatalf("valeurObtenue verify_mode %q, warnings %+v ; valeurAttendue %q with the not-hashed warning",
+			valeurObtenue, member.Warnings, valeurAttendue)
+	}
+}
+
+func TestElectPrimary_hashedFullBeatsAFastFullOfEqualPercent(t *testing.T) {
+	fastDetails := json.RawMessage(`{"percent":100,"verify_mode":"fast"}`)
+	hashedDetails := json.RawMessage(`{"percent":100}`)
+	group := proposalGroup{
+		groupID: 1,
+		members: []store.Candidate{{ID: 1}, {ID: 2}},
+		open: map[int64][]store.Proposal{
+			1: {{ID: 10, CandidateID: 1, Kind: store.ProposalFull, Decision: store.ProposalPending, Details: fastDetails}},
+			2: {{ID: 20, CandidateID: 2, Kind: store.ProposalFull, Decision: store.ProposalPending, Details: hashedDetails}},
+		},
+	}
+
+	valeurAttendue := int64(20)
+	valeurObtenue := group.bestFull().ID
+	if valeurObtenue != valeurAttendue {
+		t.Fatalf("valeurObtenue %d, valeurAttendue %d (the hashed full)", valeurObtenue, valeurAttendue)
 	}
 }
