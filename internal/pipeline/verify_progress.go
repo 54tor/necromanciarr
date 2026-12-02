@@ -82,7 +82,8 @@ type progressTracker struct {
 }
 
 // newProgressTracker repart de la vérification enregistrée si elle porte sur le même nombre de pièces ; une
-// vérification invalidée (fichier changé) a déjà été effacée par le store.
+// vérification invalidée (fichier changé) a déjà été effacée par le store ; une vérification fast, qui n'a haché
+// aucune pièce, n'est jamais reprise.
 func (run candidateRun) newProgressTracker(ctx context.Context, candidateID int64, totalPieces int) (*progressTracker, error) {
 	tracker := &progressTracker{
 		ctx: ctx, deps: run.deps, candidateID: candidateID, totalPieces: totalPieces,
@@ -92,7 +93,8 @@ func (run candidateRun) newProgressTracker(ctx context.Context, candidateID int6
 	if err != nil {
 		return nil, err
 	}
-	isUsable := found && previous.TotalPieces == totalPieces && len(previous.VerifiedBitset) == len(tracker.verified) &&
+	isHashed := found && previous.Mode != store.VerificationModeFast
+	isUsable := isHashed && previous.TotalPieces == totalPieces && len(previous.VerifiedBitset) == len(tracker.verified) &&
 		len(previous.CheckedBitset) == len(tracker.checked)
 	if !isUsable {
 		return tracker, nil

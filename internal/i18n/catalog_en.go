@@ -413,7 +413,7 @@ var english = map[Key]string{
 	KeyWarningAnnexHashFailed:               "{count} annex file(s) in the library failed the piece hash: they are excluded from linking and the client will download them",
 	KeyWarningPackMediaAbsent:               "{count} media file(s) of this pack are absent from the library: ignored by default",
 	KeyWarningAnnexPiecesNotProven:          "will be added paused: {count} piece(s) overlap annex files not proven from the library and the client writes whole pieces; an explicit Force first replaces each linked media sharing such a piece by an independent copy in the link folder, then starts it",
-	KeyWarningNotHashed:                     "Content not hashed: only the sizes match.",
+	KeyWarningNotHashed:                     "content not hashed: only the sizes match",
 	KeyWarningApplicationFailed:             "application failed: {reason}",
 	KeyWarningApplicationFailedCrossDevice:  "application failed: {reason} (hardlink impossible between two mounts: put linkDirs under the same mount point as the library, or choose linkType symlink/reflink)",
 	KeyWarningApplicationFailedNoLinkDir:    "application failed: {reason} (no linkDirs on the library filesystem: put linkDirs under the same mount point as the library, or choose linkType symlink)",

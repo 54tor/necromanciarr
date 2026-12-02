@@ -46,15 +46,16 @@ const (
 )
 
 // runVerify efface d'abord les blocs scellés plus vieux que store.SealedRetention, puis vérifie, un candidat à la fois,
-// chaque candidat matched ou fetched (reprise), applique le plafond de pièces manquantes courant (reevaluateCap), puis
-// met à jour les propositions de groupe ; une annulation enregistre l'avancement cohérent et arrête l'étape, une perte
-// du verrou arrête toute écriture.
+// chaque candidat matched ou fetched (reprise), et en full ceux validés en fast, applique le plafond de pièces
+// manquantes courant (reevaluateCap), puis met à jour les propositions de groupe ; une annulation enregistre
+// l'avancement cohérent et arrête l'étape, une perte du verrou arrête toute écriture.
 func runVerify(ctx context.Context, deps Deps) (Result, error) {
 	var result Result
 	if _, err := deps.Store.PurgeSealedOlderThan(ctx, deps.now(), store.SealedRetention); err != nil {
 		return result, err
 	}
-	candidates, err := deps.Store.ListCandidatesByState(ctx, store.CandidateMatched, store.CandidateFetched)
+	mode := deps.verifyMode(ctx)
+	candidates, err := verifyCandidates(ctx, deps, mode)
 	if err != nil {
 		return result, err
 	}
@@ -64,7 +65,7 @@ func runVerify(ctx context.Context, deps Deps) (Result, error) {
 	}
 	run := candidateRun{
 		deps: deps, result: &result, mediaByID: map[int64]store.MediaFile{}, budget: deps.Sources.NewBudget(),
-		mode: deps.verifyMode(ctx),
+		mode: mode,
 	}
 	for _, mediaFile := range mediaFiles {
 		run.mediaByID[mediaFile.ID] = mediaFile
@@ -89,6 +90,19 @@ func runVerify(ctx context.Context, deps Deps) (Result, error) {
 	}
 	finalCtx := context.WithoutCancel(ctx)
 	return result, errors.Join(stageErr, reevaluateCap(finalCtx, deps, &result), refreshGroups(finalCtx, deps, &result))
+}
+
+// verifyCandidates liste les candidats matched et fetched ; en full, s'y ajoutent ceux validés en fast, à hacher.
+func verifyCandidates(ctx context.Context, deps Deps, mode VerifyMode) ([]store.Candidate, error) {
+	candidates, err := deps.Store.ListCandidatesByState(ctx, store.CandidateMatched, store.CandidateFetched)
+	if err != nil || mode == VerifyModeFast {
+		return candidates, err
+	}
+	fastVerified, err := deps.Store.ListFastVerifiedCandidates(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return append(candidates, fastVerified...), nil
 }
 
 // candidateRun porte ce qui sert à vérifier un candidat ; une erreur renvoyée arrête l'étape, un échec propre au
@@ -203,9 +217,11 @@ func (run candidateRun) failOrStop(ctx context.Context, candidate store.Candidat
 	return run.deps.Store.SetCandidateState(ctx, candidate.ID, store.CandidateFailed, run.deps.now())
 }
 
-// loadTorrent reprend le .torrent conservé d'un candidat fetched, sinon le télécharge, le contrôle et le conserve.
+// loadTorrent reprend le .torrent conservé d'un candidat fetched ou verified, sinon le télécharge, le contrôle et le
+// conserve.
 func (run candidateRun) loadTorrent(ctx context.Context, candidate store.Candidate) (*torrentcheck.Torrent, string, error) {
-	if candidate.State == store.CandidateFetched {
+	hasStoredTorrent := candidate.State == store.CandidateFetched || candidate.State == store.CandidateVerified
+	if hasStoredTorrent {
 		raw, err := run.deps.Store.CandidateTorrent(ctx, candidate.ID)
 		if err != nil {
 			return nil, "", err

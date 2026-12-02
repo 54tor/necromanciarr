@@ -413,7 +413,7 @@ var french = map[Key]string{
 	KeyWarningAnnexHashFailed:               "{count} fichier(s) annexe(s) de la bibliothèque échouent au contrôle des pièces : ils sont exclus du lien et le client les téléchargera",
 	KeyWarningPackMediaAbsent:               "{count} fichier(s) média de ce pack sont absents de la bibliothèque : ignorés par défaut",
 	KeyWarningAnnexPiecesNotProven:          "sera ajouté en pause : {count} pièce(s) recouvrent des annexes non prouvées par la bibliothèque et le client écrit des pièces entières ; un Forcer explicite remplace d'abord chaque média lié partageant une telle pièce par une copie indépendante dans le dossier de liens, puis le démarre",
-	KeyWarningNotHashed:                     "Contenu non haché : seules les tailles concordent.",
+	KeyWarningNotHashed:                     "contenu non haché : seules les tailles concordent",
 	KeyWarningApplicationFailed:             "application échouée : {reason}",
 	KeyWarningApplicationFailedCrossDevice:  "application échouée : {reason} (lien dur impossible entre deux montages : placer linkDirs sous le même point de montage que la bibliothèque, ou choisir linkType symlink/reflink)",
 	KeyWarningApplicationFailedNoLinkDir:    "application échouée : {reason} (aucun linkDirs sur le même système de fichiers que la bibliothèque : placer linkDirs sous le même point de montage que la bibliothèque, ou choisir linkType symlink)",

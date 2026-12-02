@@ -389,3 +389,25 @@ func TestSeed_remoteUnavailableLeavesTheProposalLinkedForTheNextRun(t *testing.T
 		t.Fatalf("valeurObtenue %+v, valeurAttendue the proposal seeded on the next run", healed)
 	}
 }
+
+func TestSeed_fastVerifiedCandidateIsNeverAddedWithSkipChecking(t *testing.T) {
+	fixture := newApplyFixture(t)
+	fixture.skipRecheck = true
+	candidate := fixture.addCandidate("Movie.2020", "", movieOnly())
+	deps := fixture.deps()
+	deps.VerifyMode = VerifyModeFast
+	if _, err := Run(context.Background(), StageVerify, deps); err != nil {
+		t.Fatal(err)
+	}
+	fixture.accept(fixture.proposalOf(candidate.ID, store.ProposalFull).ID)
+	fixture.mustRunStage(StageLink)
+
+	fixture.mustRunStage(StageSeed)
+
+	added, present := fixture.client.added[candidate.Infohash]
+	valeurAttendue := false
+	valeurObtenue := added.options.SkipChecking
+	if !present || valeurObtenue != valeurAttendue {
+		t.Fatalf("valeurObtenue present=%v skip_checking=%v, valeurAttendue an add with skip_checking=%v", present, valeurObtenue, valeurAttendue)
+	}
+}

@@ -165,7 +165,7 @@ func (run seedRun) seedChecked(ctx context.Context, proposal store.Proposal, can
 	if pathRefusal != "" {
 		return refusal(pathRefusal)
 	}
-	complete, err := run.verifiedComplete(ctx, proposal, candidate.ID)
+	complete, hashed, err := run.verifiedComplete(ctx, proposal, candidate.ID)
 	if err != nil {
 		return err
 	}
@@ -176,7 +176,7 @@ func (run seedRun) seedChecked(ctx context.Context, proposal store.Proposal, can
 	if present {
 		return run.takeOverExisting(ctx, proposal.ID, candidate.Infohash, existing, savePath, linkRoot, complete)
 	}
-	skipAllowed := complete && run.deps.SkipRecheck
+	skipAllowed := complete && hashed && run.deps.SkipRecheck
 	skipChecking := skipAllowed && proof.certain
 	if skipAllowed && proof.identityUnproven {
 		run.result.count(ReasonIdentityUnproven, 1)
@@ -279,17 +279,19 @@ func (run seedRun) recordedUnproven(ctx context.Context) (map[string]bool, error
 }
 
 // verifiedComplete : seul un torrent complet dont NOTRE vérification a couvert toutes les pièces peut être repris ;
-// l'import skipRecheck de cross-seed ne l'emporte jamais sur ce principe.
-func (run seedRun) verifiedComplete(ctx context.Context, proposal store.Proposal, candidateID int64) (bool, error) {
+// l'import skipRecheck de cross-seed ne l'emporte jamais sur ce principe. hashed est faux pour une vérification fast,
+// dont aucune pièce n'a été hachée.
+func (run seedRun) verifiedComplete(ctx context.Context, proposal store.Proposal, candidateID int64) (complete, hashed bool, err error) {
 	isCompleteKind := proposal.Kind == store.ProposalFull || proposal.Kind == store.ProposalCrossSeed
 	if !isCompleteKind {
-		return false, nil
+		return false, false, nil
 	}
 	verification, found, err := run.deps.Store.LoadVerification(ctx, candidateID)
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
-	return found && verification.TotalPieces > 0 && verification.VerifiedPieces == verification.TotalPieces, nil
+	complete = found && verification.TotalPieces > 0 && verification.VerifiedPieces == verification.TotalPieces
+	return complete, verification.Mode == store.VerificationModeFull, nil
 }
 
 // findTorrent interroge le client par hash : la liste entière d'un gros client dépasserait le plafond de réponse.

@@ -141,3 +141,65 @@ func TestVerify_emptyDepsModeHashes(t *testing.T) {
 			valeurObtenue, verification.Mode, valeurAttendue)
 	}
 }
+
+func pendingProposals(proposals []store.Proposal) []store.Proposal {
+	var pending []store.Proposal
+	for _, proposal := range proposals {
+		if proposal.Decision == store.ProposalPending {
+			pending = append(pending, proposal)
+		}
+	}
+	return pending
+}
+
+func TestVerify_fullRunRehashesFastVerifiedCandidate(t *testing.T) {
+	fixture := newVerifyFixture(t)
+	candidate := fixture.addCandidate("Movie.2020", "", movieOnly())
+	fixture.runWithMode(context.Background(), VerifyModeFast)
+
+	result := fixture.runWithMode(context.Background(), VerifyModeFull)
+
+	verification, _ := fixture.verification(candidate.ID)
+	proposal := singleProposalOfKind(t, fixture.proposalsOf(candidate.ID), store.ProposalFull)
+	details := decodeDetails(t, proposal)
+	valeurAttendue := verification.TotalPieces
+	valeurObtenue := countBits(verification.VerifiedBitset, verification.TotalPieces)
+	isExpected := fixture.opener.total() > 0 && verification.Mode == store.VerificationModeFull && valeurObtenue == valeurAttendue &&
+		!hasWarning(proposal, i18n.KeyWarningNotHashed) && details.VerifyMode == "" && result.Resumed == 0 &&
+		fixture.candidate(candidate.Infohash).State == store.CandidateVerified
+	if !isExpected {
+		t.Fatalf("valeurObtenue %d verified pieces, verification %+v, result %+v, proposal %+v details %+v ; "+
+			"valeurAttendue %d hashed pieces in full mode and a proposal without the not-hashed warning",
+			valeurObtenue, verification, result, proposal, details, valeurAttendue)
+	}
+}
+
+func TestVerify_fullRunFailsFastVerifiedCandidateWithWrongContent(t *testing.T) {
+	fixture := newVerifyFixture(t)
+	candidate := fixture.addCandidate("Movie.2020", "", wrongContentMovie())
+	fixture.runWithMode(context.Background(), VerifyModeFast)
+	fastState := fixture.candidate(candidate.Infohash).State
+
+	result := fixture.runWithMode(context.Background(), VerifyModeFull)
+
+	valeurObtenue := fixture.candidate(candidate.Infohash).State
+	pending := pendingProposals(fixture.proposalsOf(candidate.ID))
+	isExpected := fastState == store.CandidateVerified && valeurObtenue == store.CandidateFailed &&
+		result.Reasons[ReasonMediaHashFailed] == 1 && len(pending) == 0
+	if !isExpected {
+		t.Fatalf("valeurObtenue fast %s then %s, result %+v, pending %+v ; "+
+			"valeurAttendue verified then failed/media_hash_failed without pending proposal", fastState, valeurObtenue, result, pending)
+	}
+}
+
+func TestVerify_fastRunLeavesFastVerifiedCandidatesAlone(t *testing.T) {
+	fixture := newVerifyFixture(t)
+	fixture.addCandidate("Movie.2020", "", movieOnly())
+	fixture.runWithMode(context.Background(), VerifyModeFast)
+
+	result := fixture.runWithMode(context.Background(), VerifyModeFast)
+
+	if valeurObtenue := result.Processed; valeurObtenue != 0 {
+		t.Fatalf("valeurObtenue %d processed (result %+v), valeurAttendue 0", valeurObtenue, result)
+	}
+}
