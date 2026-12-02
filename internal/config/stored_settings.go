@@ -24,7 +24,7 @@ const (
 
 // settingKeys sont, dans l'ordre d'affichage des provenances, les seules clés admises dans la table settings.
 var settingKeys = []string{
-	settingListen, "readBytesPerSecond", "tieBreakReadBytes", settingLibraryAPI, "libraryToken", "libraryRoots", "pathMappings",
+	settingListen, "readBytesPerSecond", "tieBreakReadBytes", "verifyMode", settingLibraryAPI, "libraryToken", "libraryRoots", "pathMappings",
 	"prowlarr", "sourceOrder", "dedupe", settingLinkType, settingSkipRecheck, settingLinkCategory, settingCrossSeedURL,
 	settingCrossSeedAPIKey,
 	"crossSeedMode", "seedTags", "partialMaxMissingPercent", settingLanguage, settingPublicURL,
@@ -40,6 +40,7 @@ var settingEnvironment = map[string]string{
 // settingFlags nomme l'option de ligne de commande qui l'emporte sur chaque réglage, quand elle existe.
 var settingFlags = map[string]string{
 	settingListen: "listen", settingLibraryAPI: "library-api", "readBytesPerSecond": "read-bytes-per-second",
+	"verifyMode":    "verify-mode",
 	"crossSeedMode": "cross-seed-mode", settingLanguage: "language",
 }
 
@@ -55,7 +56,7 @@ func SettingKeys() []string { return slices.Clone(settingKeys) }
 func settingTargets(rawFile *fileConfig) map[string]any {
 	return map[string]any{
 		settingListen: &rawFile.Listen, "readBytesPerSecond": &rawFile.ReadBytesPerSecond,
-		"tieBreakReadBytes": &rawFile.TieBreakReadBytes, settingLibraryAPI: &rawFile.LibraryAPI,
+		"tieBreakReadBytes": &rawFile.TieBreakReadBytes, "verifyMode": &rawFile.VerifyMode, settingLibraryAPI: &rawFile.LibraryAPI,
 		"libraryToken": &rawFile.LibraryToken, "libraryRoots": &rawFile.LibraryRoots, "pathMappings": &rawFile.PathMappings, "prowlarr": &rawFile.Prowlarr,
 		"sourceOrder": &rawFile.SourceOrder, "dedupe": &rawFile.Dedupe, settingLinkType: &rawFile.LinkType,
 		settingSkipRecheck: &rawFile.SkipRecheck, settingLinkCategory: &rawFile.LinkCategory,

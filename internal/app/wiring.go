@@ -99,7 +99,7 @@ func wireRegistry(ctx context.Context, settings config.Config, openedStore *stor
 		Registry:     registry,
 		ClientMapper: mapper,
 		ReadLimiter:  rate.NewLimiter(rate.Limit(settings.ReadBytesPerSecond), readBurstBytes),
-		ReadBudget:   settings.TieBreakReadBytes, PartialMaxMissingPercent: &settings.PartialMaxMissingPercent,
+		ReadBudget:   settings.TieBreakReadBytes, VerifyMode: pipeline.VerifyMode(settings.VerifyMode), PartialMaxMissingPercent: &settings.PartialMaxMissingPercent,
 		LinkDirs: settings.LinkDirs, LinkKinds: linkKinds, Category: settings.LinkCategory,
 		Tags: settings.SeedTags, SkipRecheck: settings.SkipRecheck,
 	}

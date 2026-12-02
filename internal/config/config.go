@@ -61,6 +61,7 @@ type Config struct {
 	DBPath             string          `json:"dbPath"`
 	ReadBytesPerSecond int64           `json:"readBytesPerSecond"`
 	TieBreakReadBytes  int64           `json:"tieBreakReadBytes"`
+	VerifyMode         string          `json:"verifyMode"`
 	LibraryAPI         string          `json:"libraryApi"`
 	LibraryRoots       []string        `json:"libraryRoots"`
 	PathRules          []PathRule      `json:"pathMappings"`
@@ -115,6 +116,7 @@ type fileConfig struct {
 	Listen             string            `json:"listen"`
 	ReadBytesPerSecond int64             `json:"readBytesPerSecond"`
 	TieBreakReadBytes  int64             `json:"tieBreakReadBytes"`
+	VerifyMode         string            `json:"verifyMode"`
 	LibraryAPI         string            `json:"libraryApi"`
 	LibraryToken       string            `json:"libraryToken"`
 	LibraryRoots       []string          `json:"libraryRoots"`
@@ -164,12 +166,23 @@ type fileDedupe struct {
 
 var dedupeLinkKinds = []string{"symlink", "hardlink", "reflink"}
 
+// Les modes de vérification reprennent ceux de pipeline.ParseVerifyMode (pipeline importe déjà config) ; un test de
+// internal/app garde les deux listes alignées.
+const (
+	VerifyModeFull = "full"
+	VerifyModeFast = "fast"
+)
+
+// VerifyModes rend les valeurs admises pour verifyMode.
+func VerifyModes() []string { return []string{VerifyModeFull, VerifyModeFast} }
+
 // commandLine regroupe les options reconnues ; set indique celles réellement passées.
 type commandLine struct {
 	listen, libraryAPI, configDir, dbPath string
 	language                              string
 	crossSeedConfig, crossSeedMode        string
 	readBytesPerSecond                    int64
+	verifyMode                            string
 	set                                   map[string]bool
 }
 
@@ -334,6 +347,7 @@ func parseCommandLine(args []string) (commandLine, error) {
 	flagSet.StringVar(&options.crossSeedMode, "cross-seed-mode", "", "cross-seed mode: auto, delegate, native or off")
 	flagSet.StringVar(&options.language, "language", "", "display language: fr or en")
 	flagSet.Int64Var(&options.readBytesPerSecond, "read-bytes-per-second", 0, "read rate limit")
+	flagSet.StringVar(&options.verifyMode, "verify-mode", "", "verification mode: full or fast")
 	if err := flagSet.Parse(args); err != nil {
 		return commandLine{}, fmt.Errorf("%w: %w", ErrUsage, err)
 	}
@@ -372,6 +386,7 @@ func buildConfig(rawFile fileConfig) (Config, error) {
 		ListenAddr:               rawFile.Listen,
 		ReadBytesPerSecond:       rawFile.ReadBytesPerSecond,
 		TieBreakReadBytes:        rawFile.TieBreakReadBytes,
+		VerifyMode:               rawFile.VerifyMode,
 		LibraryAPI:               rawFile.LibraryAPI,
 		LibraryProviderToken:     rawFile.LibraryToken,
 		LibraryRoots:             rawFile.LibraryRoots,
@@ -477,6 +492,9 @@ func applyDefaults(target *Config) {
 	if target.TieBreakReadBytes == 0 {
 		target.TieBreakReadBytes = defaultTieBreakReadBytes
 	}
+	if target.VerifyMode == "" {
+		target.VerifyMode = VerifyModeFast
+	}
 	if target.CrossSeedMode == "" {
 		target.CrossSeedMode = crossseed.ModeAuto
 	}
@@ -521,6 +539,9 @@ func applyOverrides(target *Config, options commandLine, lookup func(string) (st
 	if options.set["read-bytes-per-second"] {
 		target.ReadBytesPerSecond = options.readBytesPerSecond
 	}
+	if options.set["verify-mode"] {
+		target.VerifyMode = options.verifyMode
+	}
 }
 
 // validate contrôle la configuration partagée par tout le CLI ; l'exigence de jeton liée à l'écoute est
@@ -531,6 +552,9 @@ func validate(loadedConfig Config) error {
 	}
 	if loadedConfig.TieBreakReadBytes <= 0 {
 		return errors.New("tieBreakReadBytes must be positive")
+	}
+	if !slices.Contains(VerifyModes(), loadedConfig.VerifyMode) {
+		return fmt.Errorf("verifyMode must be one of %s", strings.Join(VerifyModes(), ", "))
 	}
 	if err := validatePartialCap(loadedConfig.PartialMaxMissingPercent); err != nil {
 		return err

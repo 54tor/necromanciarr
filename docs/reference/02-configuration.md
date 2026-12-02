@@ -15,6 +15,7 @@ Du plus fort au plus faible : **options de ligne de commande**, **variables d'en
 | Fournisseur de bibliothèque | `--library-api` | `LIBRARY_API` | `libraryApi` |
 | Base SQLite | `--db-path` | aucune | aucune (amorçage) |
 | Débit de lecture | `--read-bytes-per-second` | aucune | `readBytesPerSecond` |
+| Mode de vérification | `--verify-mode` | aucune | `verifyMode` |
 | Mode cross-seed | `--cross-seed-mode` | `CROSS_SEED_MODE` | `crossSeedMode` |
 | `config.js` de cross-seed | `--cross-seed-config` | `CROSS_SEED_CONFIG` | aucune (amorçage) |
 | Catégorie des seeds | aucune | `NECROMANCIARR_SEED_CATEGORY` | `linkCategory` |
@@ -125,6 +126,7 @@ Les réglages sont dans la table `settings` (une valeur JSON par clé, remplacé
 | `listen` | `host:port` | `127.0.0.1:8787` | hors boucle locale, `serve` exige `NECROMANCIARR_AUTH_TOKEN` ; les autres commandes non |
 | `readBytesPerSecond` | entier (octets/s) | `20971520` (20 Mio/s) | strictement positif |
 | `tieBreakReadBytes` | entier (octets) | `53687091200` (50 Gio) | strictement positif. Octets lus au plus, par candidat, pour départager des fichiers locaux de même taille ; la couverture n'est pas concernée |
+| `verifyMode` | `full` ou `fast` | `fast` | autre valeur : refus au chargement. `full` hache chaque pièce en SHA-1 ; `fast` accepte un candidat dont les tailles de fichiers correspondent, sans lire un octet du média, et le marque non haché : une exécution `full` le hache ensuite, et Seed demande toujours au client de revérifier. `fast` ne distingue pas deux fichiers différents de même taille |
 | `libraryApi` | URL | vide | `http(s)`, sans fragment ; scellée en base. Vide : Match et Verify refusent (`not_configured`) |
 | `libraryToken` | texte | vide | jeton Bearer envoyé au fournisseur de bibliothèque ; scellé en base. `LIBRARY_PROVIDER_TOKEN`, quand elle est définie et non vide, l'emporte |
 | `libraryRoots` | liste de chemins | vide | vus par ce processus ; chemins absolus, sans segment `..` (refus au chargement). Une adresse `sftp://<provider>/<absolute path>` vise un fournisseur `fsProviders` de type `sftp` déclaré (exemple : `sftp://seedbox/srv/media`) ; un fournisseur `rclone` est refusé. Le serveur n'est joint qu'au premier usage : injoignable, il n'empêche ni le démarrage, ni les opérations locales, ni `doctor` ; Scan laisse alors ses racines telles quelles (`remote_unavailable`) et l'étape suivante retente une fois |

@@ -599,3 +599,49 @@ func TestConfig_secretKeyIsAKnownSecretAndNeverRendered(t *testing.T) {
 		}
 	}
 }
+
+func TestLoad_verifyModeDefaultsToFast(t *testing.T) {
+	valeurAttendue := "fast"
+
+	valeurObtenue := mustLoad(t, nil, nil, t.TempDir()).VerifyMode
+
+	if valeurObtenue != valeurAttendue {
+		t.Fatalf("valeurObtenue %q, valeurAttendue %q", valeurObtenue, valeurAttendue)
+	}
+}
+
+func TestLoad_verifyModeAcceptsFull(t *testing.T) {
+	valeurAttendue := "full"
+
+	valeurObtenue := mustLoadStored(t, nil, nil, `{"verifyMode": "full"}`).VerifyMode
+
+	if valeurObtenue != valeurAttendue {
+		t.Fatalf("valeurObtenue %q, valeurAttendue %q", valeurObtenue, valeurAttendue)
+	}
+}
+
+func TestLoad_verifyModeRejectsUnknownValue(t *testing.T) {
+	_, err := loadStored(t, nil, nil, `{"verifyMode": "sampled"}`)
+
+	if err == nil || !strings.Contains(err.Error(), "verifyMode") {
+		t.Fatalf("valeurObtenue %v, valeurAttendue a refusal naming verifyMode", err)
+	}
+}
+
+func TestLoad_verifyModeFlagOverridesStoredSetting(t *testing.T) {
+	valeurAttendue := "full"
+
+	valeurObtenue := mustLoadStored(t, []string{"--verify-mode", "full"}, nil, `{"verifyMode": "fast"}`).VerifyMode
+
+	if valeurObtenue != valeurAttendue {
+		t.Fatalf("valeurObtenue %q, valeurAttendue %q", valeurObtenue, valeurAttendue)
+	}
+}
+
+func TestLoad_verifyModeFlagRejectsUnknownValue(t *testing.T) {
+	_, err := Load([]string{"--verify-mode", "sampled"}, lookupFrom(nil), t.TempDir())
+
+	if err == nil || !strings.Contains(err.Error(), "verifyMode") {
+		t.Fatalf("valeurObtenue %v, valeurAttendue a refusal naming verifyMode", err)
+	}
+}

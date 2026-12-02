@@ -462,3 +462,36 @@ func TestNewFromConfig_wiresAMinimalConfigAndNamesTheMissingComponent(t *testing
 		t.Fatalf("gotValue %v, expectedValue an error naming linkType", err)
 	}
 }
+
+func TestBuildDeps_passesVerifyModeToStages(t *testing.T) {
+	valeurAttendue := pipeline.VerifyModeFull
+	openedStore, err := store.Open(filepath.Join(t.TempDir(), "necromanciarr.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = openedStore.Close() })
+	settings := config.Config{
+		ConfigDir: t.TempDir(), ReadBytesPerSecond: 1 << 20, TieBreakReadBytes: 1, LinkType: "hardlink",
+		CrossSeedMode: "off", VerifyMode: "full",
+	}
+
+	deps, _, err := buildDeps(context.Background(), settings, openedStore)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if valeurObtenue := deps.Stages.VerifyMode; valeurObtenue != valeurAttendue {
+		t.Fatalf("valeurObtenue %q, valeurAttendue %q", valeurObtenue, valeurAttendue)
+	}
+}
+
+func TestConfigVerifyModes_areAcceptedByThePipeline(t *testing.T) {
+	for _, mode := range config.VerifyModes() {
+		if _, err := pipeline.ParseVerifyMode(mode); err != nil {
+			t.Errorf("valeurObtenue %v, valeurAttendue config mode %q accepted by pipeline.ParseVerifyMode", err, mode)
+		}
+	}
+	if valeurObtenue := len(config.VerifyModes()); valeurObtenue != 2 {
+		t.Errorf("valeurObtenue %d modes, valeurAttendue 2", valeurObtenue)
+	}
+}

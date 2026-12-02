@@ -15,6 +15,7 @@ From strongest to weakest: **command-line options**, **environment variables**, 
 | Library provider | `--library-api` | `LIBRARY_API` | `libraryApi` |
 | SQLite database | `--db-path` | none | none (bootstrap) |
 | Read rate | `--read-bytes-per-second` | none | `readBytesPerSecond` |
+| Verification mode | `--verify-mode` | none | `verifyMode` |
 | cross-seed mode | `--cross-seed-mode` | `CROSS_SEED_MODE` | `crossSeedMode` |
 | cross-seed `config.js` | `--cross-seed-config` | `CROSS_SEED_CONFIG` | none (bootstrap) |
 | Seed category | none | `NECROMANCIARR_SEED_CATEGORY` | `linkCategory` |
@@ -125,6 +126,7 @@ Settings live in the `settings` table (one JSON value per key, replaced as a who
 | `listen` | `host:port` | `127.0.0.1:8787` | outside loopback, `serve` requires `NECROMANCIARR_AUTH_TOKEN`; the other commands do not |
 | `readBytesPerSecond` | integer (bytes/s) | `20971520` (20 MiB/s) | strictly positive |
 | `tieBreakReadBytes` | integer (bytes) | `53687091200` (50 GiB) | strictly positive. Maximum bytes read, per candidate, to tell same-size local files apart; coverage is not affected |
+| `verifyMode` | `full` or `fast` | `fast` | any other value is refused at load time. `full` hashes every piece in SHA-1; `fast` accepts a candidate whose file sizes match, without reading a single media byte, and marks it as not hashed: a later `full` run hashes it, and Seed always asks the client to recheck it. `fast` cannot tell two different files of the same size apart |
 | `libraryApi` | URL | empty | `http(s)`, no fragment; sealed in the database. Empty: Match and Verify refuse (`not_configured`) |
 | `libraryToken` | text | empty | Bearer token sent to the library provider; sealed in the database. `LIBRARY_PROVIDER_TOKEN` wins when it is set and not empty |
 | `libraryRoots` | list of paths | empty | as seen by this process; absolute paths without a `..` segment (refused at load time). An `sftp://<provider>/<absolute path>` location targets a declared `fsProviders` entry of type `sftp` (example: `sftp://seedbox/srv/media`); an `rclone` provider is refused. The server is reached only at first use: when it is unreachable, startup, local operations and `doctor` still work; Scan then leaves its roots as they are (`remote_unavailable`) and the next stage tries once more |
