@@ -20,6 +20,10 @@ const (
 // ReasonFastVerified compte un candidat accepté sur ses seules tailles, sans aucune pièce hachée.
 const ReasonFastVerified = "fast_verified"
 
+// ReasonContestedHashed compte un candidat haché pendant un lancement fast parce qu'un autre infohash réclame l'un de
+// ses fichiers locaux : les tailles ne disent pas lequel des deux est le bon.
+const ReasonContestedHashed = "contested_hashed"
+
 // ErrUnknownVerifyMode signale un mode de vérification autre que full ou fast.
 var ErrUnknownVerifyMode = errors.New("pipeline: unknown verify mode")
 
@@ -54,6 +58,29 @@ func (deps Deps) verifyMode(ctx context.Context) VerifyMode {
 		return deps.VerifyMode
 	}
 	return VerifyModeFull
+}
+
+// contestedCandidates charge, pour un lancement fast seulement, les candidats disputés ; un lancement full hache tout.
+func contestedCandidates(ctx context.Context, deps Deps, mode VerifyMode) (map[int64]struct{}, error) {
+	if mode != VerifyModeFast {
+		return nil, nil
+	}
+	return deps.Store.ListContestedCandidateIDs(ctx)
+}
+
+// isContested dit si un autre infohash vivant réclame l'un des fichiers locaux du candidat.
+func (run candidateRun) isContested(candidate store.Candidate) bool {
+	_, contested := run.contested[candidate.ID]
+	return contested
+}
+
+// forCandidate fixe le mode effectif du candidat : full s'il est disputé, sinon le mode de l'exécution.
+func (run candidateRun) forCandidate(candidate store.Candidate) candidateRun {
+	if run.isFast() && run.isContested(candidate) {
+		run.mode = VerifyModeFull
+		run.hashedForContest = true
+	}
+	return run
 }
 
 func (run candidateRun) isFast() bool { return run.mode == VerifyModeFast }

@@ -234,3 +234,91 @@ func TestVerify_fullRunResumesAnInterruptedRehashOfAFastVerifiedCandidate(t *tes
 			valeurObtenue, interrupted, verification, result, proposal)
 	}
 }
+
+// rivalMovie est un autre torrent (autre infohash) qui réclame le même movie.mkv local ; seed change son contenu.
+func rivalMovie(seed byte) []torrentEntry {
+	return []torrentEntry{{path: "movie.mkv", content: patternBytes(seed, movieSize), localName: "movie.mkv"}}
+}
+
+// verdictProposalsAreHashed dit si chaque proposition de verdict du candidat est sans marque du mode fast.
+func verdictProposalsAreHashed(t *testing.T, proposals []store.Proposal) bool {
+	t.Helper()
+	for _, proposal := range proposals {
+		if hasWarning(proposal, i18n.KeyWarningNotHashed) || decodeDetails(t, proposal).VerifyMode != "" {
+			return false
+		}
+	}
+	return len(proposals) > 0
+}
+
+func TestVerify_fastModeHashesCandidatesContestingTheSameFile(t *testing.T) {
+	fixture := newVerifyFixture(t)
+	first := fixture.addCandidate("Movie.2020", "", movieOnly())
+	second := fixture.addCandidate("Movie.2020.Other", "tracker-a", rivalMovie(1))
+
+	result := fixture.runWithMode(context.Background(), VerifyModeFast)
+
+	firstVerification, _ := fixture.verification(first.ID)
+	secondVerification, _ := fixture.verification(second.ID)
+	isExpected := firstVerification.Mode == store.VerificationModeFull && secondVerification.Mode == store.VerificationModeFull &&
+		verdictProposalsAreHashed(t, fixture.proposalsOf(first.ID)) && verdictProposalsAreHashed(t, fixture.proposalsOf(second.ID)) &&
+		result.Reasons[ReasonContestedHashed] == 2 && result.Reasons[ReasonFastVerified] == 0
+	if valeurObtenue := fixture.opener.total(); valeurObtenue == 0 || !isExpected {
+		t.Fatalf("valeurObtenue %d bytes read, verifications %+v / %+v, result %+v, proposals %+v ; "+
+			"valeurAttendue both contested candidates hashed in full mode, without the not-hashed warning",
+			valeurObtenue, firstVerification, secondVerification, result, fixture.proposals())
+	}
+}
+
+func TestVerify_fastModeFailsTheContestedCandidateWithWrongContent(t *testing.T) {
+	fixture := newVerifyFixture(t)
+	right := fixture.addCandidate("Movie.2020", "", movieOnly())
+	wrong := fixture.addCandidate("Movie.2020.Other", "tracker-a", rivalMovie(7))
+
+	result := fixture.runWithMode(context.Background(), VerifyModeFast)
+
+	rightState := fixture.candidate(right.Infohash).State
+	valeurObtenue := fixture.candidate(wrong.Infohash).State
+	isExpected := rightState == store.CandidateVerified && valeurObtenue == store.CandidateFailed &&
+		result.Reasons[ReasonMediaHashFailed] == 1
+	if !isExpected {
+		t.Fatalf("valeurObtenue right %s, wrong %s, result %+v ; valeurAttendue verified and failed/media_hash_failed",
+			rightState, valeurObtenue, result)
+	}
+}
+
+func TestVerify_fastRunHashesAFastVerifiedCandidateOnceARivalAppears(t *testing.T) {
+	fixture := newVerifyFixture(t)
+	first := fixture.addCandidate("Movie.2020", "", movieOnly())
+	fixture.runWithMode(context.Background(), VerifyModeFast)
+	readBeforeRival := fixture.opener.total()
+	second := fixture.addCandidate("Movie.2020.Other", "tracker-a", rivalMovie(1))
+
+	result := fixture.runWithMode(context.Background(), VerifyModeFast)
+
+	firstVerification, _ := fixture.verification(first.ID)
+	secondVerification, _ := fixture.verification(second.ID)
+	isExpected := readBeforeRival == 0 && fixture.opener.total() > 0 && result.Reasons[ReasonContestedHashed] == 2 &&
+		firstVerification.Mode == store.VerificationModeFull && secondVerification.Mode == store.VerificationModeFull &&
+		verdictProposalsAreHashed(t, fixture.proposalsOf(first.ID))
+	if !isExpected {
+		t.Fatalf("valeurObtenue %d then %d bytes read, verifications %+v / %+v, result %+v ; "+
+			"valeurAttendue no read before the rival, then both candidates hashed in full mode",
+			readBeforeRival, fixture.opener.total(), firstVerification, secondVerification, result)
+	}
+}
+
+func TestVerify_fastModeSameSizeLocalTwinsMakeAConflictWithoutReading(t *testing.T) {
+	fixture := newVerifyFixture(t)
+	candidate := fixture.addCandidate("Movie.2020", "", []torrentEntry{
+		{path: "movie.mkv", content: patternBytes(1, movieSize), localName: "movie.mkv", twinLocalName: "movie-copy.mkv"},
+	})
+
+	fixture.runWithMode(context.Background(), VerifyModeFast)
+
+	proposal := singleProposalOfKind(t, fixture.proposalsOf(candidate.ID), store.ProposalConflict)
+	if valeurObtenue := fixture.opener.total(); valeurObtenue != 0 || len(decodeDetails(t, proposal).AmbiguousFiles) != 1 {
+		t.Fatalf("valeurObtenue %d bytes read, proposal %+v ; valeurAttendue 0 byte read and a conflict on the twin files",
+			valeurObtenue, proposal)
+	}
+}

@@ -55,7 +55,11 @@ func runVerify(ctx context.Context, deps Deps) (Result, error) {
 		return result, err
 	}
 	mode := deps.verifyMode(ctx)
-	candidates, err := verifyCandidates(ctx, deps, mode)
+	contested, err := contestedCandidates(ctx, deps, mode)
+	if err != nil {
+		return result, err
+	}
+	candidates, err := verifyCandidates(ctx, deps, mode, contested)
 	if err != nil {
 		return result, err
 	}
@@ -65,7 +69,7 @@ func runVerify(ctx context.Context, deps Deps) (Result, error) {
 	}
 	run := candidateRun{
 		deps: deps, result: &result, mediaByID: map[int64]store.MediaFile{}, budget: deps.Sources.NewBudget(),
-		mode: mode,
+		mode: mode, contested: contested,
 	}
 	for _, mediaFile := range mediaFiles {
 		run.mediaByID[mediaFile.ID] = mediaFile
@@ -78,7 +82,7 @@ func runVerify(ctx context.Context, deps Deps) (Result, error) {
 		}
 		run.candidateIndex = candidateIndex
 		reportProgress(ctx, &result, candidateIndex, run.candidateCount, shortInfohash(candidate.Infohash))
-		if stageErr = run.verify(ctx, candidate); stageErr != nil {
+		if stageErr = run.forCandidate(candidate).verify(ctx, candidate); stageErr != nil {
 			break
 		}
 	}
@@ -92,17 +96,24 @@ func runVerify(ctx context.Context, deps Deps) (Result, error) {
 	return result, errors.Join(stageErr, reevaluateCap(finalCtx, deps, &result), refreshGroups(finalCtx, deps, &result))
 }
 
-// verifyCandidates liste les candidats matched et fetched ; en full, s'y ajoutent ceux validés en fast, à hacher.
-func verifyCandidates(ctx context.Context, deps Deps, mode VerifyMode) ([]store.Candidate, error) {
+// verifyCandidates liste les candidats matched et fetched, puis ceux validés en fast à hacher : tous en full, les seuls
+// disputés en fast.
+func verifyCandidates(ctx context.Context, deps Deps, mode VerifyMode, contested map[int64]struct{}) ([]store.Candidate, error) {
 	candidates, err := deps.Store.ListCandidatesByState(ctx, store.CandidateMatched, store.CandidateFetched)
-	if err != nil || mode == VerifyModeFast {
-		return candidates, err
+	if err != nil {
+		return nil, err
 	}
 	fastVerified, err := deps.Store.ListFastVerifiedCandidates(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return append(candidates, fastVerified...), nil
+	for _, candidate := range fastVerified {
+		_, isContested := contested[candidate.ID]
+		if mode == VerifyModeFull || isContested {
+			candidates = append(candidates, candidate)
+		}
+	}
+	return candidates, nil
 }
 
 // candidateRun porte ce qui sert à vérifier un candidat ; une erreur renvoyée arrête l'étape, un échec propre au
@@ -115,8 +126,11 @@ type candidateRun struct {
 	budget *sources.Budget
 	// candidateIndex et candidateCount situent le candidat en cours dans la progression publiée.
 	candidateIndex, candidateCount int
-	// mode est le mode de vérification de toute l'exécution.
+	// mode est le mode effectif du candidat en cours (forCandidate) : celui de l'exécution, ou full s'il est disputé.
 	mode VerifyMode
+	// contested liste les candidats disputés d'un lancement fast ; hashedForContest marque celui qui est haché pour ça.
+	contested        map[int64]struct{}
+	hashedForContest bool
 }
 
 func (run candidateRun) verify(ctx context.Context, candidate store.Candidate) error {
@@ -380,6 +394,9 @@ func (run candidateRun) finish(ctx context.Context, candidate store.Candidate, a
 	decided := classify(torrent, assignment, source, report)
 	if run.isFast() {
 		decided = notHashed(decided)
+	}
+	if run.hashedForContest {
+		run.result.count(ReasonContestedHashed, 1)
 	}
 	verification := completedVerification(candidate.ID, report, run.storeMode())
 	if decided.ineligible != "" {

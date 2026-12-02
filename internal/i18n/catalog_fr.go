@@ -380,6 +380,7 @@ var french = map[Key]string{
 	KeyReasonClientPathUnmapped:             "aucune règle pathMappings ne traduit le dossier de liens distant pour le client",
 	KeyReasonRemoteUnavailable:              "le volume distant ne répond pas : proposition gardée, reprise à la relance",
 	KeyReasonFastVerified:                   "accepté sur les seules tailles, contenu non haché",
+	KeyReasonContestedHashed:                "haché : plusieurs torrents réclament le même fichier",
 	KeyReasonMediaHashFailed:                "un fichier média échoue au contrôle des pièces",
 	KeyReasonMediaNotVerified:               "un fichier média n'est pas vérifié",
 	KeyReasonMissingFileRemoved:             "un fichier absent a été retiré de l'index",

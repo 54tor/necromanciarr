@@ -418,6 +418,31 @@ func (openedStore *Store) ListFastVerifiedCandidates(ctx context.Context) ([]Can
 		string(VerificationModeFull), string(ProposalApplied))
 }
 
+// ListContestedCandidateIDs rend les candidats dont un fichier local est aussi associé à un candidat vivant (matched,
+// fetched ou verified) d'un autre infohash ; un même infohash chez deux trackers est le même contenu, pas un rival.
+func (openedStore *Store) ListContestedCandidateIDs(ctx context.Context) (map[int64]struct{}, error) {
+	rows, err := openedStore.database.QueryContext(ctx, `SELECT DISTINCT own_files.candidate_id FROM candidate_files own_files
+	JOIN candidate_files rival_files ON rival_files.media_file_id = own_files.media_file_id
+		AND rival_files.candidate_id != own_files.candidate_id
+	JOIN torrent_candidates own ON own.id = own_files.candidate_id
+	JOIN torrent_candidates rival ON rival.id = rival_files.candidate_id
+	WHERE lower(rival.infohash) != lower(own.infohash) AND rival.state IN (?, ?, ?)`,
+		string(CandidateMatched), string(CandidateFetched), string(CandidateVerified))
+	if err != nil {
+		return nil, fmt.Errorf("list contested candidates: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	contested := map[int64]struct{}{}
+	for rows.Next() {
+		var candidateID int64
+		if err := rows.Scan(&candidateID); err != nil {
+			return nil, fmt.Errorf("scan contested candidate: %w", err)
+		}
+		contested[candidateID] = struct{}{}
+	}
+	return contested, rows.Err()
+}
+
 const candidateSelect = `SELECT id, infohash, tracker, name, total_size, provider_json, source, torrent_sealed IS NOT NULL, state, group_id,
 	generation, created_at, updated_at FROM torrent_candidates`
 

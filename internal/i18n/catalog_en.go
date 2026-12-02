@@ -380,6 +380,7 @@ var english = map[Key]string{
 	KeyReasonClientPathUnmapped:             "no pathMappings rule translates the remote link folder for the client",
 	KeyReasonRemoteUnavailable:              "the remote volume does not answer: proposal kept, retried on the next run",
 	KeyReasonFastVerified:                   "accepted on sizes only, content not hashed",
+	KeyReasonContestedHashed:                "hashed: several torrents claim the same file",
 	KeyReasonMediaHashFailed:                "a media file fails the piece hash",
 	KeyReasonMediaNotVerified:               "a media file is not verified",
 	KeyReasonMissingFileRemoved:             "a missing file was removed from the index",

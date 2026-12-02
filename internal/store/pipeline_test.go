@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"slices"
 	"sync"
@@ -1339,5 +1340,74 @@ func TestListFastVerifiedCandidates_skipsCompleteFullAndApplied(t *testing.T) {
 	}
 	if !slices.Equal(valeurObtenue, valeurAttendue) {
 		t.Fatalf("valeurObtenue %v, valeurAttendue %v", valeurObtenue, valeurAttendue)
+	}
+}
+
+// saveTrackerCandidate enregistre un candidat de ce tracker associé au fichier local donné.
+func saveTrackerCandidate(t *testing.T, openedStore *Store, infohash, tracker string, mediaFile MediaFile) int64 {
+	t.Helper()
+	candidate := Candidate{Infohash: infohash, Tracker: tracker, Name: "Film", TotalSize: mediaFile.Size}
+	files := []CandidateFile{{FileIndex: 0, Path: "Film/film.mkv", Size: mediaFile.Size, MediaFileID: mediaFile.ID, MediaSize: mediaFile.Size, MediaModTime: mediaFile.ModTime}}
+	candidateID, _, err := openedStore.SaveCandidate(context.Background(), candidate, files, testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return candidateID
+}
+
+func contestedIDs(t *testing.T, openedStore *Store) []int64 {
+	t.Helper()
+	contested, err := openedStore.ListContestedCandidateIDs(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return slices.Sorted(maps.Keys(contested))
+}
+
+func TestListContestedCandidateIDs_differentInfohashesOnTheSameFileAreBothContested(t *testing.T) {
+	openedStore := openTestStore(t)
+	mediaFile := insertTestMediaFile(t, openedStore, "/home/u/media/film.mkv", 10)
+	firstID := saveTrackerCandidate(t, openedStore, "aa", "tracker-a", mediaFile)
+	secondID := saveTrackerCandidate(t, openedStore, "bb", "tracker-b", mediaFile)
+	insertTestMediaFile(t, openedStore, "/home/u/media/other.mkv", 10)
+	lonelyFile := insertTestMediaFile(t, openedStore, "/home/u/media/lonely.mkv", 20)
+	saveTrackerCandidate(t, openedStore, "cc", "tracker-a", lonelyFile)
+
+	valeurAttendue := []int64{firstID, secondID}
+	valeurObtenue := contestedIDs(t, openedStore)
+	if !slices.Equal(valeurObtenue, valeurAttendue) {
+		t.Fatalf("valeurObtenue %v, valeurAttendue %v", valeurObtenue, valeurAttendue)
+	}
+}
+
+func TestListContestedCandidateIDs_sameInfohashOnTwoTrackersIsNotContested(t *testing.T) {
+	openedStore := openTestStore(t)
+	mediaFile := insertTestMediaFile(t, openedStore, "/home/u/media/film.mkv", 10)
+	saveTrackerCandidate(t, openedStore, "aa", "tracker-a", mediaFile)
+	saveTrackerCandidate(t, openedStore, "aa", "tracker-b", mediaFile)
+
+	valeurObtenue := contestedIDs(t, openedStore)
+	if len(valeurObtenue) != 0 {
+		t.Fatalf("valeurObtenue %v, valeurAttendue aucun candidat disputé", valeurObtenue)
+	}
+}
+
+func TestListContestedCandidateIDs_staleOrFailedRivalDoesNotContest(t *testing.T) {
+	for _, rivalState := range []CandidateState{CandidateStale, CandidateFailed} {
+		t.Run(string(rivalState), func(t *testing.T) {
+			openedStore := openTestStore(t)
+			mediaFile := insertTestMediaFile(t, openedStore, "/home/u/media/film.mkv", 10)
+			liveID := saveTrackerCandidate(t, openedStore, "aa", "tracker-a", mediaFile)
+			rivalID := saveTrackerCandidate(t, openedStore, "bb", "tracker-b", mediaFile)
+			if err := openedStore.SetCandidateState(context.Background(), rivalID, rivalState, testNow); err != nil {
+				t.Fatal(err)
+			}
+
+			valeurAttendue := false
+			valeurObtenue := slices.Contains(contestedIDs(t, openedStore), liveID)
+			if valeurObtenue != valeurAttendue {
+				t.Fatalf("candidat vivant disputé : valeurObtenue %v, valeurAttendue %v", valeurObtenue, valeurAttendue)
+			}
+		})
 	}
 }

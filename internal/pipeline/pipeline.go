@@ -65,6 +65,7 @@ type Store interface {
 	MarkChangedCandidatesStale(ctx context.Context, now time.Time) (int, error)
 	ListCandidatesByState(ctx context.Context, states ...store.CandidateState) ([]store.Candidate, error)
 	ListFastVerifiedCandidates(ctx context.Context) ([]store.Candidate, error)
+	ListContestedCandidateIDs(ctx context.Context) (map[int64]struct{}, error)
 	ListCandidateFiles(ctx context.Context, candidateID int64) ([]store.CandidateFile, error)
 	SaveCandidate(ctx context.Context, candidate store.Candidate, files []store.CandidateFile, now time.Time) (int64, store.SaveOutcome, error)
 	RegroupCandidates(ctx context.Context) error
