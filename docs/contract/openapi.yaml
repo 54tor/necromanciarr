@@ -137,6 +137,17 @@ components:
       properties:
         path: { type: string, description: Chemin avec `/` comme séparateur. }
         size: { type: integer, format: int64, minimum: 0 }
+        sameAs:
+          type: array
+          description: "Autres releases du fournisseur qui contiennent exactement ce fichier ; absent ou vide si aucune n'est déclarée."
+          items: { $ref: '#/components/schemas/SameAsFile' }
+    SameAsFile:
+      type: object
+      required: [infohash, tracker, path]
+      properties:
+        infohash: { type: string, pattern: '^[0-9a-f]{40}$' }
+        tracker: { type: string, description: "Tracker d'origine de la release équivalente." }
+        path: { type: string, description: "Chemin du fichier équivalent dans cette release, avec `/` comme séparateur." }
     NfoList:
       type: object
       required: [items]

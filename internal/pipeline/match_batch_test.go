@@ -96,3 +96,32 @@ func TestMatchServesEachSizeOfABatchFromTheCacheOnAFreshStateRun(t *testing.T) {
 		t.Fatalf("valeurObtenue %d cached searches, valeurAttendue 2", valeurObtenue.CachedSearches)
 	}
 }
+
+func TestMatch_storesSameAsByFileIndex(t *testing.T) {
+	mediaStore := openTestStore(t)
+	addMediaFile(t, mediaStore, "/home/bob/media/a.mkv", 100, 0)
+	addMediaFile(t, mediaStore, "/home/bob/media/b.mkv", 200, 0)
+	equivalent := hashB
+	withEquivalent := release(hashA, "t1", 0, 100, 200)
+	withEquivalent.Files[1].SameAs = []libraryprovider.SameAsFile{{Infohash: equivalent, Tracker: "t2", Path: "b.mkv"}}
+	provider := &fakeProvider{honourSizes: true, releases: []libraryprovider.Release{withEquivalent}}
+
+	runCachedMatch(t, context.Background(), batchedMatchDeps(mediaStore, provider))
+
+	candidates, err := mediaStore.ListCandidatesByState(context.Background(), store.CandidateMatched)
+	if err != nil || len(candidates) != 1 {
+		t.Fatalf("candidates = %v, err = %v", candidates, err)
+	}
+	valeurAttendue := map[int][]string{1: {equivalent}}
+	if valeurObtenue := SameAsOf(candidates[0]); !maps.EqualFunc(valeurObtenue, valeurAttendue, slices.Equal) {
+		t.Fatalf("valeurObtenue %v, valeurAttendue %v", valeurObtenue, valeurAttendue)
+	}
+}
+
+func TestSameAsOf_toleratesOldAndBrokenProviderJSON(t *testing.T) {
+	for name, providerJSON := range map[string]string{"old summary": `{"tmdb":1}`, "broken json": `{`} {
+		if valeurObtenue := SameAsOf(store.Candidate{ProviderJSON: providerJSON}); len(valeurObtenue) != 0 {
+			t.Errorf("%s: valeurObtenue %v, valeurAttendue an empty table", name, valeurObtenue)
+		}
+	}
+}

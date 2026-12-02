@@ -222,3 +222,25 @@ func TestContract_rejectsRequestsOutsideTheContract(t *testing.T) {
 		t.Fatalf("valid exchange rejected: %v", err)
 	}
 }
+
+func TestContract_releaseFileAcceptsSameAs(t *testing.T) {
+	server := httptest.NewServer(http.NotFoundHandler())
+	t.Cleanup(server.Close)
+	checker := newContractChecker(t, server.URL)
+	exchange := func(sameAsInfohash string) error {
+		request := httptest.NewRequest(http.MethodGet, server.URL+contractPrefix+"/v1/releases?size=10", nil)
+		request.Header.Set("Authorization", "Bearer "+testToken)
+		recorded := httptest.NewRecorder()
+		recorded.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprintf(recorded, `{"items":[{"infohash":%q,"totalSize":10,"files":[{"path":"a.mkv","size":10,`+
+			`"sameAs":[{"infohash":%q,"tracker":"beta","path":"a.mkv"}]}]}],"next":null}`,
+			contractInfohash, sameAsInfohash)
+		return checker.check(request, recorded)
+	}
+	if err := exchange(strings.Repeat("cd", 20)); err != nil {
+		t.Fatalf("valeurAttendue an accepted exchange, valeurObtenue %v", err)
+	}
+	if err := exchange(strings.Repeat("cd", 19) + "c"); err == nil {
+		t.Fatal("valeurAttendue a malformed sameAs infohash refused by the contract")
+	}
+}

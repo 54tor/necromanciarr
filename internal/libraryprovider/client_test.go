@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -454,5 +455,42 @@ func TestClient_neverLogsOrEchoesToken(t *testing.T) {
 		if strings.Contains(output, testToken) {
 			t.Fatalf("token leaked in %q", output)
 		}
+	}
+}
+
+func searchOneRelease(t *testing.T, releaseBody string) ([]Release, error) {
+	t.Helper()
+	client := newTestClient(t, func(writer http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprintf(writer, `{"items":[%s],"next":null}`, releaseBody)
+	})
+	return client.Search(context.Background(), Query{TMDBID: 1})
+}
+
+func TestSearch_readsSameAsPerFile(t *testing.T) {
+	body := fmt.Sprintf(`{"infohash":%q,"totalSize":10,"files":[{"path":"Film.2024.mkv","size":10,"sameAs":[{"infohash":%q,"tracker":"beta","path":"Film.2024.mkv"}]}]}`,
+		hashA, strings.ToUpper(hashB))
+	releases, err := searchOneRelease(t, body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	valeurAttendue := []SameAsFile{{Infohash: hashB, Tracker: "beta", Path: "Film.2024.mkv"}}
+	if valeurObtenue := releases[0].Files[0].SameAs; !slices.Equal(valeurObtenue, valeurAttendue) {
+		t.Fatalf("valeurObtenue %+v, valeurAttendue %+v", valeurObtenue, valeurAttendue)
+	}
+}
+
+func TestSearch_dropsMalformedAndSelfSameAsEntries(t *testing.T) {
+	body := fmt.Sprintf(`{"infohash":%q,"totalSize":10,"files":[{"path":"a.mkv","size":10,"sameAs":[`+
+		`{"infohash":%q,"tracker":"beta","path":"a.mkv"},`+
+		`{"infohash":%q,"tracker":"beta","path":"a.mkv"},`+
+		`{"infohash":%q,"tracker":"gamma","path":"a.mkv"}]}]}`,
+		hashA, hashB[:39], strings.ToUpper(hashA), hashB)
+	releases, err := searchOneRelease(t, body)
+	if err != nil {
+		t.Fatalf("the release must not be rejected: %v", err)
+	}
+	valeurAttendue := []SameAsFile{{Infohash: hashB, Tracker: "gamma", Path: "a.mkv"}}
+	if valeurObtenue := releases[0].Files[0].SameAs; !slices.Equal(valeurObtenue, valeurAttendue) {
+		t.Fatalf("valeurObtenue %+v, valeurAttendue %+v", valeurObtenue, valeurAttendue)
 	}
 }

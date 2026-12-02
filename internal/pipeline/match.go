@@ -9,6 +9,7 @@ import (
 	"maps"
 	"path"
 	"slices"
+	"strconv"
 	"time"
 
 	"necromanciarr/internal/libraryprovider"
@@ -436,10 +437,44 @@ type providerSummary struct {
 	TMDBID int    `json:"tmdb,omitempty"`
 	TVDBID int    `json:"tvdb,omitempty"`
 	IMDBID string `json:"imdb,omitempty"`
+	// SameAs : index du fichier dans la release (décimal) → infohash triés des releases qui ont le même fichier.
+	SameAs map[string][]string `json:"sameAs,omitempty"`
+}
+
+func sameAsSummary(release libraryprovider.Release) map[string][]string {
+	summary := map[string][]string{}
+	for fileIndex, file := range release.Files {
+		var infohashes []string
+		for _, equivalent := range file.SameAs {
+			infohashes = append(infohashes, equivalent.Infohash)
+		}
+		if len(infohashes) == 0 {
+			continue
+		}
+		slices.Sort(infohashes)
+		summary[strconv.Itoa(fileIndex)] = slices.Compact(infohashes)
+	}
+	return summary
+}
+
+// SameAsOf rend, par index de fichier du torrent, les infohash que le fournisseur déclare équivalents ; une table
+// vide si le candidat n'en porte pas ou si son provider_json est illisible.
+func SameAsOf(candidate store.Candidate) map[int][]string {
+	table := map[int][]string{}
+	var summary providerSummary
+	if json.Unmarshal([]byte(candidate.ProviderJSON), &summary) != nil {
+		return table
+	}
+	for key, infohashes := range summary.SameAs {
+		if fileIndex, err := strconv.Atoi(key); err == nil {
+			table[fileIndex] = infohashes
+		}
+	}
+	return table
 }
 
 func candidateOf(release libraryprovider.Release) (store.Candidate, error) {
-	summary, err := json.Marshal(providerSummary{TMDBID: release.TMDBID, TVDBID: release.TVDBID, IMDBID: release.IMDBID})
+	summary, err := json.Marshal(providerSummary{TMDBID: release.TMDBID, TVDBID: release.TVDBID, IMDBID: release.IMDBID, SameAs: sameAsSummary(release)})
 	if err != nil {
 		return store.Candidate{}, fmt.Errorf("encode provider summary: %w", err)
 	}

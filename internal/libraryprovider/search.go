@@ -33,8 +33,16 @@ type Query struct {
 
 // ReleaseFile est un fichier d'un torrent, chemin relatif à la racine.
 type ReleaseFile struct {
-	Path string `json:"path"`
-	Size int64  `json:"size"`
+	Path   string       `json:"path"`
+	Size   int64        `json:"size"`
+	SameAs []SameAsFile `json:"sameAs"`
+}
+
+// SameAsFile désigne le même fichier dans une autre release du fournisseur.
+type SameAsFile struct {
+	Infohash string `json:"infohash"`
+	Tracker  string `json:"tracker"`
+	Path     string `json:"path"`
 }
 
 // Release est une release du fournisseur ; Tracker est vide si le fournisseur n'en a pas la notion.
@@ -161,11 +169,29 @@ func (client *Client) Release(ctx context.Context, infohash, tracker string) (Re
 	return release, nil
 }
 
-// normalize rejette un infohash invalide et le met en minuscules.
+// normalize rejette un infohash invalide et le met en minuscules ; une équivalence sameAs malformée est écartée sans
+// rejeter la release, car une déclaration cassée ne doit jamais empêcher l'appariement.
 func normalize(release *Release) error {
 	if validateInfohash(release.Infohash) != nil {
 		return fmt.Errorf("%w: invalid infohash in release", ErrBadResponse)
 	}
 	release.Infohash = strings.ToLower(release.Infohash)
+	for fileIndex := range release.Files {
+		release.Files[fileIndex].SameAs = validSameAs(release.Files[fileIndex].SameAs, release.Infohash)
+	}
 	return nil
+}
+
+func validSameAs(declared []SameAsFile, ownInfohash string) []SameAsFile {
+	var kept []SameAsFile
+	for _, equivalent := range declared {
+		if validateInfohash(equivalent.Infohash) != nil {
+			continue
+		}
+		equivalent.Infohash = strings.ToLower(equivalent.Infohash)
+		if equivalent.Infohash != ownInfohash {
+			kept = append(kept, equivalent)
+		}
+	}
+	return kept
 }
