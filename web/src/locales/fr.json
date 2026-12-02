@@ -126,6 +126,7 @@
       "provider_request_failed": "Fournisseur : requête échouée",
       "size_filter_ignored": "Filtre de taille ignoré",
       "size_filter_unverifiable": "Filtre de taille invérifiable",
+      "inventory_sample_unknown": "Bibliothèque inconnue du fournisseur",
       "api_key_rejected": "Clé d’API refusée",
       "timed_out": "Délai dépassé",
       "unreachable": "Injoignable",

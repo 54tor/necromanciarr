@@ -126,6 +126,7 @@
       "provider_request_failed": "Provider request failed",
       "size_filter_ignored": "Size filter ignored",
       "size_filter_unverifiable": "Size filter unverifiable",
+      "inventory_sample_unknown": "Library unknown to the provider",
       "api_key_rejected": "API key rejected",
       "timed_out": "Timed out",
       "unreachable": "Unreachable",
