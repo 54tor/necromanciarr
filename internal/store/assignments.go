@@ -51,6 +51,9 @@ func AssignmentFingerprint(files []AssignedFile) string {
 // l'association, l'association prouvée (qui remplace la précédente) et l'état verified du candidat (depuis fetched,
 // ou verified sans effet) ; sinon ErrInvalidTransition et rien n'est écrit.
 func (openedStore *Store) CompleteVerification(ctx context.Context, verification Verification, files []AssignedFile, now time.Time) error {
+	if _, err := normalizeVerificationMode(verification.Mode); err != nil {
+		return err
+	}
 	verification.State = VerificationComplete
 	verification.MappingFingerprint = AssignmentFingerprint(files)
 	return openedStore.inTransaction(ctx, func(transaction *sql.Tx) error {

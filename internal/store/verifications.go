@@ -24,12 +24,23 @@ const (
 	VerificationFailed     VerificationState = "failed"
 )
 
+// VerificationMode dit comment une vérification a été produite : full relit et hache chaque pièce, fast ne compare que
+// les tailles.
+type VerificationMode string
+
+// Modes de vérification ; une valeur vide à l'écriture vaut full.
+const (
+	VerificationModeFull VerificationMode = "full"
+	VerificationModeFast VerificationMode = "fast"
+)
+
 // MaxVerifiedFileBytes plafonne une annexe vérifiée conservée en base.
 const MaxVerifiedFileBytes = 1 << 20
 
 // Erreurs typées des vérifications et des annexes.
 var (
 	ErrUnknownVerificationState = errors.New("store: unknown verification state")
+	ErrUnknownVerificationMode  = errors.New("store: unknown verification mode")
 	ErrVerifiedFileTooLarge     = errors.New("store: verified file exceeds 1 MiB")
 )
 
@@ -48,6 +59,7 @@ type Verification struct {
 	State              VerificationState
 	Generation         int64
 	MappingFingerprint string
+	Mode               VerificationMode
 	UpdatedAt          time.Time
 }
 
@@ -57,6 +69,18 @@ func checkVerificationState(state VerificationState) error {
 		return nil
 	default:
 		return fmt.Errorf("%w: %q", ErrUnknownVerificationState, state)
+	}
+}
+
+// normalizeVerificationMode complète le mode vide en full et refuse un mode inconnu.
+func normalizeVerificationMode(mode VerificationMode) (VerificationMode, error) {
+	switch mode {
+	case "":
+		return VerificationModeFull, nil
+	case VerificationModeFull, VerificationModeFast:
+		return mode, nil
+	default:
+		return "", fmt.Errorf("%w: %q", ErrUnknownVerificationMode, mode)
 	}
 }
 
@@ -73,28 +97,33 @@ func (openedStore *Store) SaveVerification(ctx context.Context, verification Ver
 }
 
 func writeVerification(ctx context.Context, database executor, verification Verification, now time.Time) error {
-	_, err := database.ExecContext(ctx, `INSERT INTO verifications
+	mode, err := normalizeVerificationMode(verification.Mode)
+	if err != nil {
+		return err
+	}
+	_, err = database.ExecContext(ctx, `INSERT INTO verifications
 	(candidate_id, total_pieces, verified_pieces, checked_bitset, verified_bitset, media_complete, percent, state, updated_at,
-	generation, mapping_fingerprint)
-	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT generation FROM torrent_candidates WHERE id = ?), ?)
+	generation, mapping_fingerprint, mode)
+	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT generation FROM torrent_candidates WHERE id = ?), ?, ?)
 ON CONFLICT(candidate_id) DO UPDATE SET total_pieces = excluded.total_pieces, verified_pieces = excluded.verified_pieces,
 	checked_bitset = excluded.checked_bitset, verified_bitset = excluded.verified_bitset,
 	media_complete = excluded.media_complete, percent = excluded.percent, state = excluded.state, updated_at = excluded.updated_at,
-	generation = excluded.generation, mapping_fingerprint = excluded.mapping_fingerprint`,
+	generation = excluded.generation, mapping_fingerprint = excluded.mapping_fingerprint,
+	mode = excluded.mode`,
 		verification.CandidateID, verification.TotalPieces, verification.VerifiedPieces, nonNilBytes(verification.CheckedBitset),
 		nonNilBytes(verification.VerifiedBitset), verification.MediaComplete, verification.Percent, string(verification.State), now.UnixNano(),
-		verification.CandidateID, verification.MappingFingerprint)
+		verification.CandidateID, verification.MappingFingerprint, string(mode))
 	return err
 }
 
 // LoadVerification renvoie la vérification du candidat ; found est faux s'il n'en a pas (ou si elle a été invalidée).
 func (openedStore *Store) LoadVerification(ctx context.Context, candidateID int64) (verification Verification, found bool, err error) {
-	var state string
+	var state, mode string
 	var updatedAt int64
 	err = openedStore.database.QueryRowContext(ctx, `SELECT total_pieces, verified_pieces, checked_bitset, verified_bitset,
-	media_complete, percent, state, updated_at, generation, mapping_fingerprint FROM verifications WHERE candidate_id = ?`, candidateID).
+	media_complete, percent, state, updated_at, generation, mapping_fingerprint, mode FROM verifications WHERE candidate_id = ?`, candidateID).
 		Scan(&verification.TotalPieces, &verification.VerifiedPieces, &verification.CheckedBitset, &verification.VerifiedBitset,
-			&verification.MediaComplete, &verification.Percent, &state, &updatedAt, &verification.Generation, &verification.MappingFingerprint)
+			&verification.MediaComplete, &verification.Percent, &state, &updatedAt, &verification.Generation, &verification.MappingFingerprint, &mode)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Verification{}, false, nil
 	}
@@ -102,6 +131,7 @@ func (openedStore *Store) LoadVerification(ctx context.Context, candidateID int6
 		return Verification{}, false, fmt.Errorf("load verification: %w", err)
 	}
 	verification.CandidateID, verification.State = candidateID, VerificationState(state)
+	verification.Mode = VerificationMode(mode)
 	verification.UpdatedAt = time.Unix(0, updatedAt).UTC()
 	return verification, true, nil
 }

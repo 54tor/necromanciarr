@@ -396,8 +396,7 @@ FROM candidate_files WHERE candidate_id = ? ORDER BY file_index, media_file_id`,
 
 // ListCandidatesByState renvoie chaque candidat dans l'un des états donnés (tous si aucun), triés par identifiant.
 func (openedStore *Store) ListCandidatesByState(ctx context.Context, states ...CandidateState) ([]Candidate, error) {
-	query := `SELECT id, infohash, tracker, name, total_size, provider_json, source, torrent_sealed IS NOT NULL, state, group_id,
-	generation, created_at, updated_at FROM torrent_candidates`
+	query := candidateSelect
 	arguments := make([]any, 0, len(states))
 	if len(states) > 0 {
 		query += ` WHERE state IN (?` + strings.Repeat(", ?", len(states)-1) + `)`
@@ -405,7 +404,25 @@ func (openedStore *Store) ListCandidatesByState(ctx context.Context, states ...C
 			arguments = append(arguments, string(state))
 		}
 	}
-	rows, err := openedStore.database.QueryContext(ctx, query+` ORDER BY id`, arguments...)
+	return queryCandidates(ctx, openedStore.database, query+` ORDER BY id`, arguments...)
+}
+
+// ListFastVerifiedCandidates renvoie les candidats verified dont la vérification terminée a été faite en mode fast et
+// qu'aucune proposition appliquée n'a consommés, triés par identifiant.
+func (openedStore *Store) ListFastVerifiedCandidates(ctx context.Context) ([]Candidate, error) {
+	query := candidateSelect + ` WHERE state = ? AND EXISTS (SELECT 1 FROM verifications
+	WHERE verifications.candidate_id = torrent_candidates.id AND verifications.state = ? AND verifications.mode = ?)
+	AND NOT EXISTS (SELECT 1 FROM proposals WHERE proposals.candidate_id = torrent_candidates.id AND proposals.decision = ?)
+	ORDER BY id`
+	return queryCandidates(ctx, openedStore.database, query, string(CandidateVerified), string(VerificationComplete),
+		string(VerificationModeFast), string(ProposalApplied))
+}
+
+const candidateSelect = `SELECT id, infohash, tracker, name, total_size, provider_json, source, torrent_sealed IS NOT NULL, state, group_id,
+	generation, created_at, updated_at FROM torrent_candidates`
+
+func queryCandidates(ctx context.Context, database executor, query string, arguments ...any) ([]Candidate, error) {
+	rows, err := database.QueryContext(ctx, query, arguments...)
 	if err != nil {
 		return nil, fmt.Errorf("list candidates: %w", err)
 	}

@@ -1210,3 +1210,120 @@ func TestRegroupCandidates_waitsForAConcurrentWriterInsteadOfFailingBusy(t *test
 		t.Fatalf("gotValue %v, expectedValue writers serialized by the busy timeout", err)
 	}
 }
+
+func TestSaveVerification_storesModeAndDefaultsToFull(t *testing.T) {
+	ctx := context.Background()
+	openedStore := openTestStore(t)
+	candidateID, _ := saveTestCandidate(t, openedStore, "aa", insertTestMediaFile(t, openedStore, "/home/u/media/a.mkv", 10))
+	modeCases := []struct{ writtenMode, expectedValue VerificationMode }{
+		{VerificationModeFast, VerificationModeFast},
+		{"", VerificationModeFull},
+		{VerificationModeFull, VerificationModeFull},
+	}
+	for _, modeCase := range modeCases {
+		verification := Verification{CandidateID: candidateID, TotalPieces: 1, State: VerificationInProgress, Mode: modeCase.writtenMode}
+		if err := openedStore.SaveVerification(ctx, verification, testNow); err != nil {
+			t.Fatal(err)
+		}
+		loaded, _, err := openedStore.LoadVerification(ctx, candidateID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if loaded.Mode != modeCase.expectedValue {
+			t.Errorf("written %q: gotValue %q, expectedValue %q", modeCase.writtenMode, loaded.Mode, modeCase.expectedValue)
+		}
+	}
+
+	unknown := Verification{CandidateID: candidateID, TotalPieces: 99, State: VerificationInProgress, Mode: "sampled"}
+	if err := openedStore.SaveVerification(ctx, unknown, testNow); !errors.Is(err, ErrUnknownVerificationMode) {
+		t.Fatalf("gotValue %v, expectedValue ErrUnknownVerificationMode", err)
+	}
+	loaded, _, err := openedStore.LoadVerification(ctx, candidateID)
+	if err != nil || loaded.TotalPieces != 1 {
+		t.Fatalf("unknown mode must write nothing: gotValue %+v (err %v)", loaded, err)
+	}
+	files := []AssignedFile{{TorrentFileIndex: 0, MediaFileID: 1, Path: "/home/u/media/a.mkv", Size: 10, ModTime: testNow}}
+	if err := openedStore.CompleteVerification(ctx, unknown, files, testNow); !errors.Is(err, ErrUnknownVerificationMode) {
+		t.Fatalf("complete: gotValue %v, expectedValue ErrUnknownVerificationMode", err)
+	}
+}
+
+func TestUpgradeSchema_existingVerificationsReadAsFull(t *testing.T) {
+	ctx := context.Background()
+	databasePath := filepath.Join(t.TempDir(), "necromanciarr.db")
+	currentStore, err := Open(databasePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	candidateID, _ := saveTestCandidate(t, currentStore, "aa", insertTestMediaFile(t, currentStore, "/home/u/media/a.mkv", 10))
+	if err := currentStore.SaveVerification(ctx, Verification{CandidateID: candidateID, TotalPieces: 1, State: VerificationComplete}, testNow); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := currentStore.database.ExecContext(ctx, `ALTER TABLE verifications DROP COLUMN mode`); err != nil {
+		t.Fatal(err)
+	}
+	if err := currentStore.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	upgradedStore, err := Open(databasePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = upgradedStore.Close() }()
+	loaded, found, err := upgradedStore.LoadVerification(ctx, candidateID)
+	if err != nil || !found {
+		t.Fatalf("load: %v %v", found, err)
+	}
+	if loaded.Mode != VerificationModeFull {
+		t.Fatalf("gotValue %q, expectedValue %q", loaded.Mode, VerificationModeFull)
+	}
+}
+
+func TestListFastVerifiedCandidates_skipsFullAndApplied(t *testing.T) {
+	ctx := context.Background()
+	openedStore := openTestStore(t)
+	type scenario struct {
+		infohash string
+		mode     VerificationMode
+		decision ProposalDecision
+	}
+	scenarios := []scenario{
+		{"aa", VerificationModeFast, ProposalPending},
+		{"bb", VerificationModeFull, ProposalPending},
+		{"cc", VerificationModeFast, ProposalApplied},
+	}
+	candidateIDs := make([]int64, len(scenarios))
+	for index, current := range scenarios {
+		mediaFile := insertTestMediaFile(t, openedStore, "/home/u/media/"+current.infohash+".mkv", 10)
+		candidateID, _ := saveTestCandidate(t, openedStore, current.infohash, mediaFile)
+		candidateIDs[index] = candidateID
+		if err := openedStore.SetCandidateState(ctx, candidateID, CandidateFetched, testNow); err != nil {
+			t.Fatal(err)
+		}
+		files := []AssignedFile{{TorrentFileIndex: 0, MediaFileID: mediaFile.ID, Path: mediaFile.Path, Size: 10, ModTime: testNow}}
+		verification := Verification{CandidateID: candidateID, TotalPieces: 1, Mode: current.mode}
+		if err := openedStore.CompleteVerification(ctx, verification, files, testNow); err != nil {
+			t.Fatal(err)
+		}
+		proposalID, err := openedStore.CreateProposal(ctx, Proposal{CandidateID: candidateID, Kind: ProposalFull}, testNow)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if current.decision == ProposalApplied {
+			for _, step := range []ProposalDecision{ProposalAccepted, ProposalApplied} {
+				if err := openedStore.SetProposalDecision(ctx, proposalID, step, testNow); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+	}
+
+	gotValue, err := openedStore.ListFastVerifiedCandidates(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(gotValue) != 1 || gotValue[0].ID != candidateIDs[0] {
+		t.Fatalf("gotValue %+v, expectedValue only candidate %d", gotValue, candidateIDs[0])
+	}
+}

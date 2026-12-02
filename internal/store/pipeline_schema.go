@@ -56,7 +56,8 @@ CREATE TABLE IF NOT EXISTS verifications (
 	state TEXT NOT NULL,
 	updated_at INTEGER NOT NULL,
 	generation INTEGER NOT NULL DEFAULT 0,
-	mapping_fingerprint TEXT NOT NULL DEFAULT ''
+	mapping_fingerprint TEXT NOT NULL DEFAULT '',
+	mode TEXT NOT NULL DEFAULT 'full'
 );
 CREATE TABLE IF NOT EXISTS verified_assignments (
 	candidate_id INTEGER NOT NULL REFERENCES torrent_candidates(id) ON DELETE CASCADE,
