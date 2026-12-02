@@ -449,10 +449,37 @@ WHERE group_id = ? AND is_primary = 1 AND decision IN (?, ?)`, groupID, string(P
 	return nil
 }
 
+const proposalSelect = `SELECT id, candidate_id, group_id, kind, decision, warnings, is_primary,
+	primary_source, generation, details, created_at, decided_at FROM proposals`
+
 // ListProposals renvoie les propositions de la décision donnée (toutes si vide), triées par identifiant.
 func (openedStore *Store) ListProposals(ctx context.Context, decision ProposalDecision) ([]Proposal, error) {
-	rows, err := openedStore.database.QueryContext(ctx, `SELECT id, candidate_id, group_id, kind, decision, warnings, is_primary,
-	primary_source, generation, details, created_at, decided_at FROM proposals WHERE ? = '' OR decision = ? ORDER BY id`, string(decision), string(decision))
+	return queryProposals(ctx, openedStore.database, proposalSelect+` WHERE ? = '' OR decision = ? ORDER BY id`,
+		string(decision), string(decision))
+}
+
+// ListCandidateProposals renvoie toutes les propositions du candidat, toutes générations, triées par identifiant.
+func (openedStore *Store) ListCandidateProposals(ctx context.Context, candidateID int64) ([]Proposal, error) {
+	return queryProposals(ctx, openedStore.database, proposalSelect+` WHERE candidate_id = ? ORDER BY id`, candidateID)
+}
+
+// RefreshAcceptedProposal remplace les avertissements et les détails d'une proposition encore acceptée ; une autre
+// décision la laisse telle quelle.
+func (openedStore *Store) RefreshAcceptedProposal(ctx context.Context, proposal Proposal) error {
+	encoded, err := encodeProposal(proposal)
+	if err != nil {
+		return err
+	}
+	_, err = openedStore.database.ExecContext(ctx, `UPDATE proposals SET warnings = ?, details = ? WHERE id = ? AND decision = ?`,
+		encoded.warnings, encoded.details, proposal.ID, string(ProposalAccepted))
+	if err != nil {
+		return fmt.Errorf("refresh accepted proposal: %w", err)
+	}
+	return nil
+}
+
+func queryProposals(ctx context.Context, database executor, query string, arguments ...any) ([]Proposal, error) {
+	rows, err := database.QueryContext(ctx, query, arguments...)
 	if err != nil {
 		return nil, fmt.Errorf("list proposals: %w", err)
 	}

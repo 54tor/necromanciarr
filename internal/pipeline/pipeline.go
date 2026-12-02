@@ -85,6 +85,8 @@ type Store interface {
 	SaveVerifiedFile(ctx context.Context, file store.VerifiedFile) error
 	UpsertProposal(ctx context.Context, proposal store.Proposal, now time.Time) (int64, bool, error)
 	ListProposals(ctx context.Context, decision store.ProposalDecision) ([]store.Proposal, error)
+	ListCandidateProposals(ctx context.Context, candidateID int64) ([]store.Proposal, error)
+	RefreshAcceptedProposal(ctx context.Context, proposal store.Proposal) error
 	SetGroupPrimary(ctx context.Context, groupID, proposalID int64, source store.PrimarySource) error
 	ClearGroupPrimary(ctx context.Context, groupID int64) error
 	SetProposalGroup(ctx context.Context, proposalID, groupID int64) error

@@ -223,3 +223,45 @@ func upsertProposal(ctx context.Context, deps Deps, proposal store.Proposal, det
 	_, created, err := deps.Store.UpsertProposal(ctx, proposal, deps.now())
 	return created, err
 }
+
+// settleRehashedVerdicts, pour un candidat déjà vérifié qui vient de l'être à nouveau dans la même génération, clôt ses
+// verdicts en attente d'une autre nature et retire la marque fast de son verdict accepté de même nature, une fois haché.
+func (run candidateRun) settleRehashedVerdicts(ctx context.Context, candidate store.Candidate, decided verdict) error {
+	if candidate.State != store.CandidateVerified {
+		return nil
+	}
+	proposals, err := run.deps.Store.ListCandidateProposals(ctx, candidate.ID)
+	if err != nil {
+		return err
+	}
+	for _, proposal := range proposals {
+		details := parseDetails(proposal)
+		isCurrentVerdict := proposal.Generation == candidate.Generation && isVerdictProposal(proposal, details)
+		if !isCurrentVerdict {
+			continue
+		}
+		if err := run.settleVerdict(ctx, proposal, details, decided); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (run candidateRun) settleVerdict(ctx context.Context, proposal store.Proposal, details ProposalDetails, decided verdict) error {
+	isReplaced := proposal.Decision == store.ProposalPending && proposal.Kind != decided.kind
+	if isReplaced {
+		return run.deps.Store.SetProposalDecision(ctx, proposal.ID, store.ProposalSuperseded, run.deps.now())
+	}
+	isNowHashed := proposal.Decision == store.ProposalAccepted && proposal.Kind == decided.kind &&
+		details.VerifyMode != "" && !run.isFast()
+	if !isNowHashed {
+		return nil
+	}
+	encoded, err := encodeStoredDetails(decided.details)
+	if err != nil {
+		return err
+	}
+	return run.deps.Store.RefreshAcceptedProposal(ctx, store.Proposal{
+		ID: proposal.ID, Kind: proposal.Kind, Warnings: decided.warnings, Details: encoded,
+	})
+}

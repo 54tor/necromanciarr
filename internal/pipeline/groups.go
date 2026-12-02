@@ -100,13 +100,17 @@ func (group proposalGroup) syncGroupIDs(ctx context.Context, deps Deps) error {
 func (group proposalGroup) mainProposal(candidateID int64) (store.Proposal, ProposalDetails, bool) {
 	for _, proposal := range group.open[candidateID] {
 		details := parseDetails(proposal)
-		isVerdict := proposal.Kind == store.ProposalFull || proposal.Kind == store.ProposalPartialAnnex ||
-			proposal.Kind == store.ProposalPartialPack || (proposal.Kind == store.ProposalConflict && len(details.AmbiguousFiles) > 0)
-		if isVerdict {
+		if isVerdictProposal(proposal, details) {
 			return proposal, details, true
 		}
 	}
 	return store.Proposal{}, ProposalDetails{}, false
+}
+
+// isVerdictProposal dit si la proposition porte le verdict de Verify sur son candidat : un litige de groupe n'en est pas un.
+func isVerdictProposal(proposal store.Proposal, details ProposalDetails) bool {
+	return proposal.Kind == store.ProposalFull || proposal.Kind == store.ProposalPartialAnnex ||
+		proposal.Kind == store.ProposalPartialPack || (proposal.Kind == store.ProposalConflict && len(details.AmbiguousFiles) > 0)
 }
 
 // parseDetails lit les détails ; des détails illisibles valent des détails vides (pourcentage nul).

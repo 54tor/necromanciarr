@@ -414,6 +414,9 @@ func (run candidateRun) finish(ctx context.Context, candidate store.Candidate, a
 	if run.isFast() {
 		run.result.count(ReasonFastVerified, 1)
 	}
+	if err := run.settleRehashedVerdicts(ctx, candidate, decided); err != nil {
+		return err
+	}
 	return run.propose(ctx, candidate, decided)
 }
 

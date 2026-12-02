@@ -3,6 +3,7 @@ package pipeline
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"necromanciarr/internal/i18n"
@@ -320,5 +321,44 @@ func TestVerify_fastModeSameSizeLocalTwinsMakeAConflictWithoutReading(t *testing
 	if valeurObtenue := fixture.opener.total(); valeurObtenue != 0 || len(decodeDetails(t, proposal).AmbiguousFiles) != 1 {
 		t.Fatalf("valeurObtenue %d bytes read, proposal %+v ; valeurAttendue 0 byte read and a conflict on the twin files",
 			valeurObtenue, proposal)
+	}
+}
+
+func TestVerify_fullRehashSupersedesTheFastVerdictOfAnotherKind(t *testing.T) {
+	fixture := newVerifyFixture(t)
+	candidate := fixture.addCandidate("Movie.2020", "", movieWithAnnex([]byte("ab\r\ncd")))
+	fixture.runWithMode(context.Background(), VerifyModeFast)
+	fastKinds := kindsOf(pendingProposals(fixture.proposalsOf(candidate.ID)))
+	fixture.fetcher.nfos[candidate.Infohash] = []libraryprovider.Nfo{{Label: "canonical", Data: []byte("ab\r\ncd")}}
+
+	fixture.runWithMode(context.Background(), VerifyModeFull)
+
+	pending := pendingProposals(fixture.proposalsOf(candidate.ID))
+	valeurAttendue := []store.ProposalKind{store.ProposalFull}
+	valeurObtenue := kindsOf(pending)
+	isExpected := slices.Equal(fastKinds, []store.ProposalKind{store.ProposalPartialAnnex}) &&
+		slices.Equal(valeurObtenue, valeurAttendue) && verdictProposalsAreHashed(t, pending) && pending[0].Primary
+	if !isExpected {
+		t.Fatalf("valeurObtenue fast %v then %v (%+v) ; valeurAttendue partial_annex then a single hashed primary %v",
+			fastKinds, valeurObtenue, pending, valeurAttendue)
+	}
+}
+
+func TestVerify_fullRehashClearsTheNotHashedMarkOfAnAcceptedVerdict(t *testing.T) {
+	fixture := newVerifyFixture(t)
+	candidate := fixture.addCandidate("Movie.2020", "", movieOnly())
+	fixture.runWithMode(context.Background(), VerifyModeFast)
+	accepted := singleProposalOfKind(t, fixture.proposalsOf(candidate.ID), store.ProposalFull)
+	if err := fixture.store.AcceptProposals(context.Background(), []int64{accepted.ID}, fixedNow); err != nil {
+		t.Fatal(err)
+	}
+
+	fixture.runWithMode(context.Background(), VerifyModeFull)
+
+	proposal := singleProposalOfKind(t, fixture.proposalsOf(candidate.ID), store.ProposalFull)
+	valeurAttendue := store.ProposalAccepted
+	valeurObtenue := proposal.Decision
+	if valeurObtenue != valeurAttendue || !verdictProposalsAreHashed(t, []store.Proposal{proposal}) {
+		t.Fatalf("valeurObtenue %s %+v ; valeurAttendue %s without the not-hashed mark", valeurObtenue, proposal, valeurAttendue)
 	}
 }
