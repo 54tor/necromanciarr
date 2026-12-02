@@ -43,7 +43,7 @@ type matchRun struct {
 }
 
 // runMatch périme chaque candidat dont un fichier a changé, puis cherche chez le fournisseur les fichiers sans état
-// valide, une requête par taille différente, et note l'état de chaque fichier (found ou not_found) après avoir enregistré
+// valide, par lots de 50 tailles différentes, et note l'état de chaque fichier (found ou not_found) après avoir enregistré
 // ses releases. Les fichiers que le fournisseur ne couvre pas sont ensuite cherchés chez les indexeurs (searchIndexers).
 func runMatch(ctx context.Context, deps Deps) (Result, error) {
 	var result Result
@@ -155,55 +155,122 @@ func foundFiles(states map[int64]store.FileSearchState) map[int64]bool {
 	return found
 }
 
-// searchAllSizes cherche chaque taille l'une après l'autre ; une erreur d'arrêt interrompt l'étape.
+// searchAllSizes sert chaque taille depuis le cache, sinon l'envoie au fournisseur par lots de
+// libraryprovider.MaxSizesPerQuery tailles ; une erreur d'arrêt interrompt l'étape.
 func (run *matchRun) searchAllSizes(ctx context.Context, sizeGroups [][]store.MediaFile) error {
-	for groupIndex, sameSize := range sizeGroups {
+	var pending [][]store.MediaFile
+	searchedCount := 0
+	flushPending := func() error {
+		err := run.searchBatch(ctx, searchedCount, len(sizeGroups), pending)
+		searchedCount += len(pending)
+		pending = nil
+		return err
+	}
+	for _, sameSize := range sizeGroups {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if err := run.searchOneSize(ctx, groupIndex, len(sizeGroups), sameSize); err != nil {
+		releases, cached := lookupSearch(ctx, run.deps, run.cacheKeyOfSize(sameSize[0].Size))
+		if !cached {
+			pending = append(pending, sameSize)
+			if len(pending) < run.sizesPerSearch() {
+				continue
+			}
+			if err := flushPending(); err != nil {
+				return err
+			}
+			continue
+		}
+		reportProgress(ctx, run.result, searchedCount, len(sizeGroups), path.Base(sameSize[0].Path)+" (cache)")
+		searchedCount++
+		run.result.CachedSearches++
+		run.result.Processed++
+		if err := run.noteFileStates(ctx, releases, sameSize); err != nil {
 			return err
 		}
+	}
+	if err := flushPending(); err != nil {
+		return err
 	}
 	reportProgress(ctx, run.result, len(sizeGroups), len(sizeGroups), "")
 	return nil
 }
 
-// searchOneSize cherche une taille, enregistre les releases retenues puis note l'état des fichiers de cette taille.
-func (run *matchRun) searchOneSize(ctx context.Context, groupIndex, groupCount int, sameSize []store.MediaFile) error {
-	releases, answered, err := run.releasesOfSize(ctx, groupIndex, groupCount, sameSize)
-	if err != nil || !answered {
-		return err
+func (run *matchRun) sizesPerSearch() int {
+	if run.deps.SizesPerSearch > 0 {
+		return min(run.deps.SizesPerSearch, libraryprovider.MaxSizesPerQuery)
 	}
-	run.result.Processed++
-	return run.noteFileStates(ctx, releases, sameSize)
+	return libraryprovider.MaxSizesPerQuery
 }
 
-// releasesOfSize rend la réponse du cache ou du fournisseur ; answered est faux après un échec compté (search_failed).
-func (run *matchRun) releasesOfSize(ctx context.Context, groupIndex, groupCount int, sameSize []store.MediaFile) ([]libraryprovider.Release, bool, error) {
-	query := libraryprovider.Query{Sizes: []int64{sameSize[0].Size}}
-	fileName := path.Base(sameSize[0].Path)
-	queryKey := searchCacheKey(run.deps.ProviderIdentity, query)
-	if releases, cached := lookupSearch(ctx, run.deps, queryKey); cached {
-		reportProgress(ctx, run.result, groupIndex, groupCount, fileName+" (cache)")
-		run.result.CachedSearches++
-		return releases, true, nil
+func (run *matchRun) cacheKeyOfSize(size int64) string {
+	return searchCacheKey(run.deps.ProviderIdentity, libraryprovider.Query{Sizes: []int64{size}})
+}
+
+// searchBatch cherche les tailles du lot en une requête, puis enregistre par taille les releases retenues et l'état
+// des fichiers. Après un échec ordinaire, chaque taille est cherchée seule : une taille en échec (search_failed) ne
+// condamne pas les autres.
+func (run *matchRun) searchBatch(ctx context.Context, searchedCount, groupCount int, batch [][]store.MediaFile) error {
+	if len(batch) == 0 {
+		return nil
 	}
-	reportProgress(ctx, run.result, groupIndex, groupCount, fileName)
-	releases, err := run.deps.Sources.Search(ctx, query)
+	reportProgress(ctx, run.result, searchedCount, groupCount, path.Base(batch[0][0].Path))
+	releases, err := run.deps.Sources.Search(ctx, queryOfSizes(batch))
 	if err != nil {
 		if stopErr := stopError(StageMatch, err); stopErr != nil {
-			return nil, false, stopErr
+			return stopErr
 		}
-		run.result.Failed++
-		run.result.count(ReasonSearchFailed, 1)
-		return nil, false, nil
+		return run.searchEachSizeAlone(ctx, searchedCount, groupCount, batch)
 	}
 	if err := ctx.Err(); err != nil {
-		return nil, false, err
+		return err
 	}
-	storeSearch(ctx, run.deps, queryKey, releases)
-	return releases, true, nil
+	for _, sameSize := range batch {
+		releasesOfSize := releasesWithFileOfSize(releases, sameSize[0].Size)
+		storeSearch(ctx, run.deps, run.cacheKeyOfSize(sameSize[0].Size), releasesOfSize)
+		run.result.Processed++
+		if err := run.noteFileStates(ctx, releasesOfSize, sameSize); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (run *matchRun) searchEachSizeAlone(ctx context.Context, searchedCount, groupCount int, batch [][]store.MediaFile) error {
+	if len(batch) == 1 {
+		run.result.Failed++
+		run.result.count(ReasonSearchFailed, 1)
+		return nil
+	}
+	for batchIndex := range batch {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := run.searchBatch(ctx, searchedCount+batchIndex, groupCount, batch[batchIndex:batchIndex+1]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// queryOfSizes garde pour le lot le plafond de pages qu'aurait eu chaque taille cherchée seule.
+func queryOfSizes(batch [][]store.MediaFile) libraryprovider.Query {
+	sizes := make([]int64, len(batch))
+	for batchIndex, sameSize := range batch {
+		sizes[batchIndex] = sameSize[0].Size
+	}
+	return libraryprovider.Query{Sizes: sizes, MaxPages: libraryprovider.DefaultMaxPages * len(sizes)}
+}
+
+func releasesWithFileOfSize(releases []libraryprovider.Release, size int64) []libraryprovider.Release {
+	var withSize []libraryprovider.Release
+	for _, release := range releases {
+		hasSize := slices.ContainsFunc(release.Files, func(file libraryprovider.ReleaseFile) bool { return file.Size == size })
+		if hasSize {
+			withSize = append(withSize, release)
+		}
+	}
+	return withSize
 }
 
 // noteFileStates enregistre chaque release retenue pour les fichiers de cette taille, puis note leur état : le

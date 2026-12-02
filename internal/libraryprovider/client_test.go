@@ -130,7 +130,7 @@ func TestSearch_stopsAtMaxPages(t *testing.T) {
 	if _, err := client.Search(context.Background(), Query{Text: "film"}); err != nil {
 		t.Fatal(err)
 	}
-	if expectedValue, gotValue := int32(3+defaultMaxPages), requestCount.Load(); gotValue != expectedValue {
+	if expectedValue, gotValue := int32(3+DefaultMaxPages), requestCount.Load(); gotValue != expectedValue {
 		t.Fatalf("expectedValue %d requests, gotValue %d", expectedValue, gotValue)
 	}
 }

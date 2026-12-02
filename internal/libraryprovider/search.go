@@ -9,11 +9,13 @@ import (
 	"strings"
 )
 
-const (
-	pageSize         = 100
-	defaultMaxPages  = 10
-	maxSizesPerQuery = 50 // plafond du contrat pour le paramètre size
-)
+const pageSize = 100
+
+// DefaultMaxPages borne les pages suivies par requête quand Query.MaxPages est nul.
+const DefaultMaxPages = 10
+
+// MaxSizesPerQuery est le plafond du contrat pour le paramètre size.
+const MaxSizesPerQuery = 50
 
 // Query décrit une recherche ; les filtres renseignés se combinent par ET.
 type Query struct {
@@ -84,8 +86,8 @@ func chunkSizes(sizes []int64) [][]int64 {
 		return [][]int64{nil}
 	}
 	var chunks [][]int64
-	for start := 0; start < len(sizes); start += maxSizesPerQuery {
-		chunks = append(chunks, sizes[start:min(start+maxSizesPerQuery, len(sizes))])
+	for start := 0; start < len(sizes); start += MaxSizesPerQuery {
+		chunks = append(chunks, sizes[start:min(start+MaxSizesPerQuery, len(sizes))])
 	}
 	return chunks
 }
@@ -94,7 +96,7 @@ func chunkSizes(sizes []int64) [][]int64 {
 func (client *Client) Search(ctx context.Context, query Query) ([]Release, error) {
 	maxPages := query.MaxPages
 	if maxPages < 1 {
-		maxPages = defaultMaxPages
+		maxPages = DefaultMaxPages
 	}
 	var releases []Release
 	seen := map[string]bool{}

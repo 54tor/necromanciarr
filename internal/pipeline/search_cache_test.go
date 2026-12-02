@@ -17,7 +17,7 @@ var cacheProviderIdentity = ProviderIdentityOf("https://provider.example.com/api
 func cachedMatchDeps(mediaStore Store, provider providerSearcher, now time.Time) Deps {
 	return Deps{
 		Store: mediaStore, Sources: fakeChain{searcher: provider}, ProviderIdentity: cacheProviderIdentity,
-		Now: func() time.Time { return now },
+		SizesPerSearch: oneSizePerSearch, Now: func() time.Time { return now },
 	}
 }
 

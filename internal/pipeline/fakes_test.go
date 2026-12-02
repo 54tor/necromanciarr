@@ -81,8 +81,11 @@ func addMediaFile(t *testing.T, mediaStore *store.Store, path string, size int64
 	}
 }
 
+// oneSizePerSearch fait envoyer une requête par taille : ces tests observent ce qui se passe entre deux requêtes.
+const oneSizePerSearch = 1
+
 func matchDeps(mediaStore *store.Store, provider providerSearcher) Deps {
-	return Deps{Store: mediaStore, Sources: fakeChain{searcher: provider}, Now: func() time.Time { return fixedNow }}
+	return Deps{Store: mediaStore, Sources: fakeChain{searcher: provider}, SizesPerSearch: oneSizePerSearch, Now: func() time.Time { return fixedNow }}
 }
 
 type providerSearcher interface {

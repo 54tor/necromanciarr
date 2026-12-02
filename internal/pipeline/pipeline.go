@@ -197,8 +197,10 @@ type Deps struct {
 	// ProviderIdentity est l'empreinte de libraryApi et de son jeton (ProviderIdentityOf), part de la clé du cache des recherches de Match ;
 	// vide : pas de cache.
 	ProviderIdentity string
-	Now              func() time.Time
-	LockTTL          time.Duration
+	// SizesPerSearch est le nombre de tailles par requête de Match au fournisseur ; 0 vaut libraryprovider.MaxSizesPerQuery.
+	SizesPerSearch int
+	Now            func() time.Time
+	LockTTL        time.Duration
 }
 
 func (deps Deps) now() time.Time {
