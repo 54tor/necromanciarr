@@ -69,6 +69,10 @@ const (
 	KeyDoctorSizeFilterIgnoredHint         Key = "doctor.api.size_filter_ignored.hint"
 	KeyDoctorSizeFilterUnverifiable        Key = "doctor.api.size_filter_unverifiable"
 	KeyDoctorAPIOK                         Key = "doctor.api.ok"
+	KeyDoctorAPISampleNoInventory          Key = "doctor.api.sample.no_inventory"
+	KeyDoctorAPISampleKnown                Key = "doctor.api.sample.known"
+	KeyDoctorAPISampleUnknown              Key = "doctor.api.sample.unknown"
+	KeyDoctorAPISampleUnknownHint          Key = "doctor.api.sample.unknown.hint"
 	KeyDoctorQbitNone                      Key = "doctor.qbit.none"
 	KeyDoctorQbitBuildFailed               Key = "doctor.qbit.build_failed"
 	KeyDoctorQbitBuildFailedHint           Key = "doctor.qbit.build_failed.hint"
@@ -187,6 +191,7 @@ var doctorKeys = []Key{
 	KeyDoctorProviderNotFound, KeyDoctorProviderUnavailable, KeyDoctorProviderBadResponse, KeyDoctorProviderTimeout,
 	KeyDoctorProviderRequestFailed, KeyDoctorProviderTokenHint, KeyDoctorProviderPathHint, KeyDoctorProviderGenericHint,
 	KeyDoctorSizeFilterIgnored, KeyDoctorSizeFilterIgnoredHint, KeyDoctorSizeFilterUnverifiable, KeyDoctorAPIOK,
+	KeyDoctorAPISampleNoInventory, KeyDoctorAPISampleKnown, KeyDoctorAPISampleUnknown, KeyDoctorAPISampleUnknownHint,
 	KeyDoctorQbitNone, KeyDoctorQbitBuildFailed, KeyDoctorQbitBuildFailedHint,
 	KeyDoctorQbitLoginRejected, KeyDoctorQbitTimeout, KeyDoctorQbitUnreachable, KeyDoctorQbitCredentialsHint,
 	KeyDoctorQbitListFailed, KeyDoctorQbitOK, KeyDoctorQbitOKAtLeast, KeyDoctorQbitOKReadOnly,

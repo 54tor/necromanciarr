@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -271,6 +273,9 @@ func New(deps Deps) Service {
 	if deps.DoctorDeps.Registry == nil {
 		deps.DoctorDeps.Registry = deps.Stages.Registry
 	}
+	if deps.DoctorDeps.InventorySizes == nil && deps.Stages.Store != nil {
+		deps.DoctorDeps.InventorySizes = inventorySizesOf(deps.Stages.Store)
+	}
 	if deps.DoctorDeps.SealedProbe == nil {
 		deps.DoctorDeps.SealedProbe = pathProbe{databasePath: config.ResolveDBPath(deps.Config)}
 	}
@@ -322,4 +327,20 @@ func mapStale(err error) error {
 		return fmt.Errorf("%w: %w", ErrStaleProposal, err)
 	}
 	return err
+}
+
+// inventorySizesOf donne au diagnostic la taille de chaque fichier inventorié, dans l'ordre des chemins.
+func inventorySizesOf(mediaStore pipeline.Store) func(ctx context.Context) ([]int64, error) {
+	return func(ctx context.Context) ([]int64, error) {
+		files, err := mediaStore.ListMediaFiles(ctx)
+		if err != nil {
+			return nil, err
+		}
+		slices.SortFunc(files, func(left, right store.MediaFile) int { return strings.Compare(left.Path, right.Path) })
+		sizes := make([]int64, len(files))
+		for fileIndex, file := range files {
+			sizes[fileIndex] = file.Size
+		}
+		return sizes, nil
+	}
 }

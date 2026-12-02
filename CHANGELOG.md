@@ -5,6 +5,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `doctor` probes the provider with up to 50 real file sizes taken across the inventory, in one request: the `library-api` check reports how many are known and warns (`inventory_sample_unknown`) when none is, before any Match is run. An empty inventory skips the probe.
 - A running job can be stopped: `POST /api/jobs/{id}/cancel` (404 `not_found`, 409 `job_not_running` once it has finished), a "Stop" button with confirmation in the Stages page, and a `cancelled` job state with no error; what the stage had already recorded is kept and its rerun resumes.
 - The Match stage searches the provider file by file and keeps each file's result (`found` or `not_found`) while its size and the provider URL and token are unchanged: a rerun, or a run resumed after a stop or a rate limit, searches only the files without a valid state, a candidate made stale searches its files once more, and "Refresh searches" clears these states. Associations of files already searched are kept, `no_exact_size` counts each file size with no release kept, and the `update_deferred_incomplete_run` reason is no longer produced.
 - The provider search is made by exact file sizes, distinct file sizes sent in batches of 50 per query (a failed batch is retried one size at a time), without a TMDB/TVDB id; the cached answers of earlier builds are no longer reused.

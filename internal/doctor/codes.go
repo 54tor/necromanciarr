@@ -43,6 +43,7 @@ const (
 	CodeProviderRequestFailed  = "provider_request_failed"
 	CodeSizeFilterIgnored      = "size_filter_ignored"
 	CodeSizeFilterUnverifiable = "size_filter_unverifiable"
+	CodeInventorySampleUnknown = "inventory_sample_unknown"
 	CodeNoTorrentClient        = "no_torrent_client"
 	CodeClientBuildFailed      = "client_build_failed"
 	CodeClientLoginRejected    = "client_login_rejected"

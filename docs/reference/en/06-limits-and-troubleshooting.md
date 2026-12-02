@@ -114,6 +114,7 @@ Each result carries a stable `code` in snake_case, identical in French and Engli
 | `library-api` | `provider_timeout`, `provider_request_failed` | `fail` | network or provider; check `libraryApi` |
 | `library-api` | `size_filter_ignored` | `warn` | provider without a `size` filter: works, many more candidates |
 | `library-api` | `size_filter_unverifiable` | `ok` | no usable result to verify the filter |
+| `library-api` | `inventory_sample_unknown` | `warn` | none of the 50 file sizes sampled from the inventory is known to the provider: Match will probably find nothing |
 | `torznab:12` | `torznab_ok` | `ok` | capabilities read, key accepted (only `t=caps` is requested: no search nor download is counted) |
 | `torznab:12` | `torznab_access_denied` | `fail` | the `?apikey=` of the `torznab` entry (HTTP 401 or 403, or Torznab error 100 to 199) |
 | `torznab:12` | `torznab_unreachable` | `fail` | URL, indexer or Prowlarr started; quota reached (HTTP 429 or 503, Torznab errors 429, 500, 501, 503, 900, 910) |

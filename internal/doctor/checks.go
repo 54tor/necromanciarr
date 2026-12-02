@@ -68,6 +68,9 @@ type Deps struct {
 	// RemoteVolumes donne, par nom de fournisseur sftp, ce que les contrôles sftp-* lisent du volume du registre
 	// (avertissements de connexion, verdict de l'exec distant) ; nil : ces lectures sont absentes.
 	RemoteVolumes map[string]RemoteVolume
+	// InventorySizes rend la taille de chaque fichier inventorié, dans l'ordre des chemins ; nil : le contrôle
+	// library-api ne sonde pas le fournisseur avec des tailles réelles.
+	InventorySizes func(ctx context.Context) ([]int64, error)
 	// Registry lit la bibliothèque et les dossiers de liens et ouvre la racine d'écriture de la sonde des liens (nil :
 	// disque local et racines de bibliothèque de la configuration).
 	Registry *fsys.Registry

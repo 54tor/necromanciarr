@@ -158,7 +158,60 @@ func checkLibraryAPI(ctx context.Context, settings config.Config, deps Deps) Res
 	if _, err := searcher.Search(ctx, probe); err != nil {
 		return providerFailure(err)
 	}
-	return checkSizeFilter(ctx, searcher)
+	filterResult := checkSizeFilter(ctx, searcher)
+	if filterResult.Status == Fail || deps.InventorySizes == nil {
+		return filterResult
+	}
+	var collected findings
+	collected.add(filterResult.Status, filterResult.Code, filterResult.Detail, filterResult.Hint)
+	collected.add(checkInventorySample(ctx, searcher, deps))
+	return collected.result()
+}
+
+// checkInventorySample demande au fournisseur des tailles réelles de l'inventaire, en une requête : c'est le seul
+// signal, avant Match, qu'il connaît cette bibliothèque.
+func checkInventorySample(ctx context.Context, searcher Searcher, deps Deps) (Status, string, i18n.Message, i18n.Message) {
+	inventorySizes, err := deps.InventorySizes(ctx)
+	sample := sampleSizes(inventorySizes, libraryprovider.MaxSizesPerQuery)
+	if err != nil || len(sample) == 0 {
+		return OK, CodeOK, message(i18n.KeyDoctorAPISampleNoInventory), i18n.Message{}
+	}
+	releases, err := searcher.Search(ctx, libraryprovider.Query{Sizes: sample})
+	if err != nil {
+		failure := providerFailure(err)
+		return failure.Status, failure.Code, failure.Detail, failure.Hint
+	}
+	knownCount := 0
+	for _, size := range sample {
+		if slices.ContainsFunc(releases, func(release libraryprovider.Release) bool { return hasFileOfSize(release, size) }) {
+			knownCount++
+		}
+	}
+	counts := []string{"known", strconv.Itoa(knownCount), "sampled", strconv.Itoa(len(sample))}
+	if knownCount == 0 {
+		return Warn, CodeInventorySampleUnknown, message(i18n.KeyDoctorAPISampleUnknown, counts...), message(i18n.KeyDoctorAPISampleUnknownHint)
+	}
+	return OK, CodeOK, message(i18n.KeyDoctorAPISampleKnown, counts...), i18n.Message{}
+}
+
+// sampleSizes rend au plus limit tailles distinctes, réparties sur tout l'inventaire plutôt que prises dans son premier dossier.
+func sampleSizes(inventorySizes []int64, limit int) []int64 {
+	var distinct []int64
+	seen := map[int64]bool{}
+	for _, size := range inventorySizes {
+		if size > 0 && !seen[size] {
+			seen[size] = true
+			distinct = append(distinct, size)
+		}
+	}
+	if len(distinct) <= limit {
+		return distinct
+	}
+	sample := make([]int64, limit)
+	for sampleIndex := range sample {
+		sample[sampleIndex] = distinct[sampleIndex*len(distinct)/limit]
+	}
+	return sample
 }
 
 // checkSizeFilter : un fournisseur qui ignore le filtre size renvoie des releases dont aucun fichier n'a cette taille.
