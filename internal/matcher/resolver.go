@@ -16,6 +16,7 @@ type resolver struct {
 	ctx        context.Context
 	verifier   torrentcheck.Verifier
 	budget     int64
+	sizeOnly   bool
 	bytesSpent int64
 	torrent    *torrentcheck.Torrent
 	dataEnd    int64
@@ -44,6 +45,7 @@ func newResolver(ctx context.Context, options Options, torrent *torrentcheck.Tor
 		ctx:       ctx,
 		verifier:  torrentcheck.Verifier{Limiter: options.Limiter},
 		budget:    options.Budget,
+		sizeOnly:  options.SizeOnly,
 		torrent:   torrent,
 		readers:   &readerCache{open: open, readers: map[string]io.ReaderAt{}},
 		alive:     map[int][]store.MediaFile{},
@@ -65,6 +67,10 @@ func (resolver *resolver) run() error {
 	for {
 		if resolver.assignUncontested() {
 			continue
+		}
+		if resolver.sizeOnly {
+			resolver.markAmbiguous(resolver.unresolved()...)
+			return nil
 		}
 		progressed, err := resolver.verifyNext()
 		if err != nil || !progressed {

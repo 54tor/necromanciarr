@@ -3,6 +3,7 @@ package matcher
 import (
 	"context"
 	"errors"
+	"io"
 	"math/rand/v2"
 	"reflect"
 	"slices"
@@ -354,5 +355,54 @@ func TestAssign_refutedRivalIsNeverAssignedLater(t *testing.T) {
 		if gotPaths := paths(gotValue.Ambiguous[torrentFileIndex]); !slices.Equal(gotPaths, expectedValue) {
 			t.Fatalf("Ambiguous[%d] = %v, want %v", torrentFileIndex, gotPaths, expectedValue)
 		}
+	}
+}
+
+func failOnOpen(t *testing.T) OpenFunc {
+	return func(path string) (io.ReaderAt, error) {
+		t.Fatalf("open(%q) called in size-only mode", path)
+		return nil, nil
+	}
+}
+
+func TestAssign_sizeOnlyAssignsUniqueSizesWithoutOpening(t *testing.T) {
+	files := tinyFileLayout()
+	library := newFakeLibrary(map[string][]byte{
+		pathA: files[1].content,
+		pathB: files[2].content,
+	})
+
+	gotValue, err := Options{SizeOnly: true}.Assign(context.Background(), buildTorrent(t, files), library.mediaFiles(), failOnOpen(t))
+	if err != nil {
+		t.Fatalf("Assign: %v", err)
+	}
+
+	expectedValue := map[int]store.MediaFile{
+		1: {Path: pathA, Size: int64(len(files[1].content))},
+		2: {Path: pathB, Size: int64(len(files[2].content))},
+	}
+	if !reflect.DeepEqual(gotValue.ByTorrentFile, expectedValue) || len(gotValue.Ambiguous) != 0 {
+		t.Fatalf("Assign = %+v, want only %v", gotValue, expectedValue)
+	}
+}
+
+func TestAssign_sizeOnlyLeavesSameSizeFilesAmbiguous(t *testing.T) {
+	files := tinyFileLayout()
+	library := newFakeLibrary(map[string][]byte{
+		pathA: files[1].content,
+		pathB: deterministicBytes(7, 5),
+	})
+
+	gotValue, err := Options{SizeOnly: true}.Assign(context.Background(), buildTorrent(t, files), library.mediaFiles(), failOnOpen(t))
+	if err != nil {
+		t.Fatalf("Assign: %v", err)
+	}
+
+	expectedValue := []string{pathA, pathB}
+	if gotPaths := paths(gotValue.Ambiguous[1]); !slices.Equal(gotPaths, expectedValue) {
+		t.Fatalf("Ambiguous[1] = %v, want %v", gotPaths, expectedValue)
+	}
+	if len(gotValue.ByTorrentFile) != 0 {
+		t.Fatalf("ByTorrentFile = %v, want none", gotValue.ByTorrentFile)
 	}
 }

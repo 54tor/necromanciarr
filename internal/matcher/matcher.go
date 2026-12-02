@@ -34,10 +34,12 @@ type Assignment struct {
 // OpenFunc ouvre un fichier local par son chemin.
 type OpenFunc func(path string) (io.ReaderAt, error)
 
-// Options règle le départage : Budget plafonne les octets lus (0 = sans limite), Limiter plafonne le débit (nil = sans plafond).
+// Options règle le départage : Budget plafonne les octets lus (0 = sans limite), Limiter plafonne le débit (nil = sans plafond),
+// SizeOnly interdit toute lecture : seule la taille attribue, les fichiers de même taille restent ambigus.
 type Options struct {
-	Budget  int64
-	Limiter torrentcheck.Limiter
+	Budget   int64
+	Limiter  torrentcheck.Limiter
+	SizeOnly bool
 }
 
 // Candidates garde, pour chaque fichier de la release, les fichiers locaux de taille exactement égale.
