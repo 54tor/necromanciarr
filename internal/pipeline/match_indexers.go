@@ -20,7 +20,7 @@ import (
 	"necromanciarr/internal/torrentcheck"
 )
 
-// indexerGroupKey est un groupe cherché chez les indexeurs : un dossier, découpé par titre normalisé (plusieurs films
+// indexerGroupKey est un groupe cherché chez les indexeurs : un dossier, découpé par titre canonique (plusieurs films
 // peuvent partager un dossier) et par saison (0 pour un film).
 type indexerGroupKey struct {
 	folder string
