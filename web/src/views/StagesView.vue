@@ -113,7 +113,8 @@ const verifyModeId = 'stages-verify-mode'
 async function preselectVerifyMode(): Promise<void> {
   try {
     const configuredMode = (await api.getConfig()).settings?.verifyMode?.value
-    if (configuredMode === 'fast' || configuredMode === 'full') verifyMode.value = configuredMode
+    const isKnownMode = configuredMode === 'fast' || configuredMode === 'full'
+    if (isKnownMode && !verifyModeChanged.value) verifyMode.value = configuredMode
   } catch {
     // Réglage illisible : « fast » reste affiché et aucun mode n'est envoyé tant que le choix n'est pas changé.
   }

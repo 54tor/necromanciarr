@@ -176,6 +176,52 @@ describe('StagesView', () => {
       expect(calls.at(-1)?.query.has('mode')).toBe(false)
     })
 
+    it('StagesView_keepsTheChosenModeWhenTheSettingLoadsLate', async () => {
+      let releaseConfig: () => void = () => undefined
+      const gate = new Promise<void>((resolve) => (releaseConfig = resolve))
+      const calls = installFakeApi({
+        'GET /api/jobs': [],
+        'GET /api/config': configWithVerifyMode('fast'),
+        'POST /api/stages/{stage}/run': () => job({ id: 5 }),
+      })
+      const baseFetch = globalThis.fetch
+      vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+        if (input.includes('/api/config')) await gate
+        return baseFetch(input, init)
+      })
+      const wrapper = mount(StagesView)
+      await flushPromises()
+
+      await wrapper.get('[data-testid="verify-mode"]').setValue('full')
+      releaseConfig()
+      await flushPromises()
+      await wrapper.get('button[data-stage="verify"]').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.get<HTMLSelectElement>('[data-testid="verify-mode"]').element.value).toBe(
+        'full',
+      )
+      expect(calls.at(-1)?.query.get('mode')).toBe('full')
+    })
+
+    it('StagesView_fallsBackToFastAndSendsNoModeWhenTheSettingCannotBeRead', async () => {
+      const calls = installFakeApi({
+        'GET /api/jobs': [],
+        'GET /api/config': () => failure(500, 'internal'),
+        'POST /api/stages/{stage}/run': () => job({ id: 5 }),
+      })
+      const wrapper = mount(StagesView)
+      await flushPromises()
+
+      await wrapper.get('button[data-stage="verify"]').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.get<HTMLSelectElement>('[data-testid="verify-mode"]').element.value).toBe(
+        'fast',
+      )
+      expect(calls.at(-1)?.query.has('mode')).toBe(false)
+    })
+
     it('StagesView_doesNotSendAModeForTheOtherStages', async () => {
       const calls = installFakeApi({
         'GET /api/jobs': [],
