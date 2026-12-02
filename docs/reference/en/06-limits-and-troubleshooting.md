@@ -205,6 +205,8 @@ Each result carries a stable `code` in snake_case, identical in French and Engli
 | `search_failed` | Match | search failed: rerun `match` |
 | `changed_file_stale`, `stale_candidate` | Match, Verify | file modified: rerun `scan`, `match`, `verify` |
 | `media_hash_failed` | Verify | a present media file does not have the torrent's bytes (re-encoded, corrupted, other release): no link |
+| `fast_verified` | Verify | candidate validated in `fast` on its sizes alone, content not hashed: a `full` run hashes it, Seed always lets the client recheck it |
+| `contested_hashed` | Verify | `fast` run: several torrents of different infohash claim the same local file, the candidate was hashed as in `full` |
 | `read_budget_exceeded` | Verify | tie-breaking of same-size copies stopped at `tieBreakReadBytes`: the copies stay in conflict; delete the duplicates or raise the value |
 | `no_file_matched`, `no_exact_size` | Verify, Match | no local file of the right size |
 | `v2_only`, `invalid_torrent`, `infohash_mismatch` | Verify | `.torrent` unusable or not the announced one |

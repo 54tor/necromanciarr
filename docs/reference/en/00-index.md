@@ -25,7 +25,7 @@ The library provider contract is in [`docs/contract/openapi.yaml`](../../contrac
 | Media file | File with the extension `mkv mp4 avi m4v ts m2ts wmv mpg mpeg mov flac mp3 m4a aac ogg opus`. |
 | Library provider | HTTP service that serves the releases, their `.torrent` files and their `.nfo` files (`libraryApi`). |
 | Candidate | A provider release with at least one file whose size exactly matches a local file. Identified by (infohash, tracker). |
-| Association | Link between a torrent file and a local file, first by size, then proven by hash. |
+| Association | Link between a torrent file and a local file, made by size, then proven by hash in `full` (in `fast`, the size is enough, except for a contested candidate). |
 | Annex | Torrent file that is not media (`.nfo`, sample, subtitle, image). Usually absent from the library. |
 | Piece | Block of the torrent checked by a SHA1. A straddling piece covers the end of one file and the start of the next. |
 | Proposal | A result the operator must decide on: accept, reject or choose. It has a kind (`kind`) and a decision (`decision`). |

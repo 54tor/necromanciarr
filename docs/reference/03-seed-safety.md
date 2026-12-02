@@ -8,7 +8,7 @@ Seeder un contenu faux pénalise le ratio auprès des trackers, et un client qui
 |---|---|---|
 | 1 | Un torrent est **toujours ajouté en pause** (`Start: false`). | Seed |
 | 2 | Un torrent n'est **repris qu'à 100 %**, et seulement si la vérification de Necromanciarr a couvert toutes les pièces (nature `full` ou `cross_seed`). | Seed, `RecheckAndGuard` |
-| 3 | `skip_checking` n'est demandé que si la vérification est complète, `skipRecheck` vaut `true` et **chaque lien est prouvé par identité de fichier** ; une preuve par empreinte seule (reflink, copie) impose un recontrôle du client. Un lien distant (`sftp://`) n'est **jamais** prouvé, même quand le volume rend une identité de fichier (`identity_unproven`). | Seed |
+| 3 | `skip_checking` n'est demandé que si la vérification est complète **et** en mode `full` (toutes les pièces hachées), `skipRecheck` vaut `true` et **chaque lien est prouvé par identité de fichier** ; une preuve par empreinte seule (reflink, copie) impose un recontrôle du client. Un lien distant (`sftp://`) n'est **jamais** prouvé, même quand le volume rend une identité de fichier (`identity_unproven`). | Seed |
 | 4 | Sources, liens et annexes sont **revérifiés juste avant l'ajout**. | Seed |
 | 5 | Un `partial_annex` reste **en pause** jusqu'à un Force explicite. Un `partial_pack` n'est **jamais forçable**. | Seed, Force |
 | 6 | Un torrent **déjà présent dans le client** n'est repris en main que s'il pointe sur notre dossier ; sinon il est refusé et intact. | Seed |
@@ -29,6 +29,12 @@ Après une reprise réussie, l'étape est `seeded`. En mode `delegate`, cross-se
 `skipRecheck` (défaut `true`, importable de cross-seed) ne l'emporte jamais sur le principe de vérification propre : il ne s'applique qu'à un torrent dont toutes les pièces sont vérifiées par nous. Pourquoi revérifier avant l'ajout : avec `skip_checking`, libtorrent vérifie paresseusement ; une source modifiée entre-temps ferait télécharger dans l'inode lié.
 
 Un dossier de liens distant (`linkDirs` en `sftp://<provider>/<absolute path>`) ne donne jamais `skip_checking` : SFTP ne rend pas d'inode, et même une identité rendue par le serveur (`RemoteStat`, inode lu par `ssh exec stat`) ne prouve pas que le client lit ce fichier ; de même, une réparation trouvée par un inode distant est proposée sans jamais être appliquée d'office. Le lien est enregistré avec son volume (colonne `volume` de `links`), donc reste non prouvé d'une exécution à l'autre ; avec `skipRecheck` et une vérification complète, Seed compte `identity_unproven`, ajoute le torrent en pause sans `skip_checking`, et `RecheckAndGuard` ne le reprend qu'à 100 %. Force reste soumis aux mêmes règles (`partial_annex` en pause, `partial_pack` jamais) ; sur un volume distant, il refuse l'isolation (voir « Force sur un volume SFTP » ci-dessous).
+
+### Ce que prouve le mode `fast`
+
+En `fast` (`verifyMode`, défaut), Verify n'a lu aucun octet des médias : la concordance des tailles tient lieu de preuve quand un seul torrent réclame le fichier local. Ce mode garantit que chaque fichier lié a la taille exacte du fichier du torrent, que la proposition porte l'avertissement « contenu non haché » et que Seed ne demande jamais `skip_checking` : le client recontrôle chaque pièce et Seed ne reprend un `full` qu'à 100 %. Il ne garantit pas le contenu : un autre fichier de même taille (autre release, fichier corrompu ou préalloué) passe Verify, et c'est le recontrôle du client qui le révèle, torrent laissé en pause. Pour un `partial_annex` validé en `fast` puis forcé, les pièces des médias n'ont pas été prouvées par nous : un média de même taille mais de contenu différent serait retéléchargé par le client à travers le lien ; un lancement `verify --mode full` avant l'acceptation le prouve.
+
+Candidats disputés : quand plusieurs torrents d'infohash différents réclament le même fichier local (candidats `matched`, `fetched` ou `verified`), la taille ne dit pas lequel est le bon ; `fast` hache alors ces candidats comme `full` (raison `contested_hashed`), y compris ceux déjà validés en `fast` avant l'arrivée du rival. Le même infohash chez deux trackers est le même contenu, pas une dispute.
 
 ### 4 : revérification avant l'ajout
 

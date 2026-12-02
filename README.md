@@ -1,6 +1,6 @@
 # Necromanciarr
 
-Necromanciarr retrouve, chez un fournisseur de bibliothèque, les torrents dont la médiathèque possède déjà les fichiers (retrouvés par la taille exacte de chaque fichier), prouve chaque fichier par les SHA-1 des pièces, puis reconstitue le torrent par des liens dans un dossier à part pour le remettre en partage dans qBittorrent. Il sait aussi remplacer les copies côté torrent par des liens (dedupe) et réparer des liens cassés (repair).
+Necromanciarr retrouve, chez un fournisseur de bibliothèque, les torrents dont la médiathèque possède déjà les fichiers (retrouvés par la taille exacte de chaque fichier), les valide par les SHA-1 des pièces (`verifyMode: full`) ou, par défaut, sur les seules tailles quand un seul torrent réclame le fichier (`fast`, qui hache quand plusieurs torrents se le disputent), puis reconstitue le torrent par des liens dans un dossier à part pour le remettre en partage dans qBittorrent. Il sait aussi remplacer les copies côté torrent par des liens (dedupe) et réparer des liens cassés (repair).
 
 ## Ce qu'il ne fait jamais
 

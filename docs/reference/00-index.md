@@ -25,7 +25,7 @@ Le contrat du fournisseur de bibliothèque est dans [`docs/contract/openapi.yaml
 | Fichier média | Fichier d'extension `mkv mp4 avi m4v ts m2ts wmv mpg mpeg mov flac mp3 m4a aac ogg opus`. |
 | Fournisseur de bibliothèque | Service HTTP qui sert les releases, leurs `.torrent` et leurs `.nfo` (`libraryApi`). |
 | Candidat | Une release du fournisseur dont au moins un fichier a exactement la taille d'un fichier local. Identifié par (infohash, tracker). |
-| Association | Lien entre un fichier du torrent et un fichier local, d'abord par taille, puis prouvé par hash. |
+| Association | Lien entre un fichier du torrent et un fichier local, établi par taille, puis prouvé par hash en `full` (en `fast`, la taille suffit, sauf pour un candidat disputé). |
 | Annexe | Fichier du torrent qui n'est pas un média (`.nfo`, sample, sous-titre, image). Absent de la bibliothèque la plupart du temps. |
 | Pièce | Bloc du torrent contrôlé par un SHA1. Une pièce « à cheval » couvre la fin d'un fichier et le début du suivant. |
 | Proposition | Résultat que l'opérateur doit décider : accepter, rejeter ou choisir. Elle a une nature (`kind`) et une décision (`decision`). |

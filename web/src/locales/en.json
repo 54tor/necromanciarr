@@ -277,7 +277,7 @@
     "unreachable": "Server unreachable: the stage state is no longer up to date. Retrying every 2 seconds.",
     "verifyMode": {
       "label": "Verification mode",
-      "fast": "Fast: sizes only",
+      "fast": "Fast: sizes, hash if contested",
       "full": "Full: hash every piece"
     },
     "runStage": "Run the {title} stage",

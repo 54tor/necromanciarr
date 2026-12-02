@@ -277,7 +277,7 @@
     "unreachable": "Serveur injoignable : l’état de l’étape n’est plus à jour. Nouvelle tentative toutes les 2 secondes.",
     "verifyMode": {
       "label": "Mode de vérification",
-      "fast": "Rapide : tailles seulement",
+      "fast": "Rapide : tailles, hachage si disputé",
       "full": "Complet : hachage des pièces"
     },
     "runStage": "Lancer l’étape {title}",
