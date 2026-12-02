@@ -641,6 +641,22 @@ func TestLoadWith_commandLineUsageErrorIsNotAnInvalidStoredConfig(t *testing.T) 
 	}
 }
 
+func TestLoadWith_ignoresARadarrEntryWhoseAPIKeyWasSealedByAnEarlierVersion(t *testing.T) {
+	environment := map[string]string{envSecretKey: testSecretKey}
+	sealedByEarlierVersion := Element{"url": "http://example.com:7878", "apiKey": sealedPrefix + "bm9uY2U6Y2lwaGVy"}
+	reader := fakeStoredReader{overrides: []store.ConfigOverride{
+		{List: "radarr", ItemID: "http://example.com:7878", Value: mustMarshal(t, sealedByEarlierVersion)},
+	}}
+
+	loadedConfig, err := LoadWith(nil, lookupFrom(environment), t.TempDir(), openFake(reader))
+	if err != nil {
+		t.Fatalf("valeurObtenue %v, valeurAttendue no error: a retired list never blocks startup", err)
+	}
+	if valeurObtenue := len(loadedConfig.OrphanOverrides); valeurObtenue != 0 {
+		t.Fatalf("valeurObtenue %d orphans, valeurAttendue 0", valeurObtenue)
+	}
+}
+
 func TestLoadWith_ignoresRadarrAndSonarrEntries(t *testing.T) {
 	environment := crossSeedEnvironment(t, `module.exports = {
 		radarr: ["http://example.com:7878?apikey=key"],

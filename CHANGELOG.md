@@ -4,6 +4,9 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- A `radarr` or `sonarr` row left in the database by an earlier version, with its API key sealed, no longer stops startup with "sealed value in a clear field": these retired lists are ignored without being read.
+
 ### Added
 - `doctor` probes the provider with up to 50 real file sizes taken across the inventory, in one request: the `library-api` check reports how many are known and warns (`inventory_sample_unknown`) when none is, before any Match is run. An empty inventory skips the probe.
 - A running job can be stopped: `POST /api/jobs/{id}/cancel` (404 `not_found`, 409 `job_not_running` once it has finished), a "Stop" button with confirmation in the Stages page, and a `cancelled` job state with no error; what the stage had already recorded is kept and its rerun resumes.

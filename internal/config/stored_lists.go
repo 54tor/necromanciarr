@@ -106,7 +106,8 @@ func readableElement(value []byte) (Element, bool) {
 }
 
 func openOverride(override store.ConfigOverride, sealer *fieldSealer) (store.ConfigOverride, error) {
-	if override.Deleted {
+	isIgnored := override.Deleted || slices.Contains(retiredLists, override.List)
+	if isIgnored {
 		return override, nil
 	}
 	element, isReadable := readableElement(override.Value)
