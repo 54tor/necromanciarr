@@ -42,6 +42,7 @@ const (
 	OptionState              = "state"
 	OptionLimit              = "limit"
 	OptionOffset             = "offset"
+	OptionMode               = "mode"
 	ArgumentConfigKey        = "key"
 	ArgumentConfigValue      = "value"
 	ArgumentConfigList       = "list"
@@ -54,7 +55,7 @@ const (
 var registry = []Action{
 	{
 		Name: "run", Method: "RunStage", DescriptionKey: i18n.KeyActionRun, Mutating: true,
-		Arguments: []string{ArgumentStage},
+		Arguments: []string{ArgumentStage}, Options: []string{OptionMode},
 	},
 	{Name: "status", Method: "Status", DescriptionKey: i18n.KeyActionStatus},
 	{
@@ -171,3 +172,16 @@ func StageUsesSearchCache(stage pipeline.Stage) bool { return stage == pipeline.
 
 // WithFreshSearch fait ignorer le cache de recherche du fournisseur à l'étape lancée avec ctx.
 func WithFreshSearch(ctx context.Context) context.Context { return pipeline.WithFreshSearch(ctx) }
+
+// StageUsesVerifyMode dit si l'étape lit le mode de vérification (seule l'étape verify).
+func StageUsesVerifyMode(stage pipeline.Stage) bool { return stage == pipeline.StageVerify }
+
+// WithVerifyMode impose à l'étape lancée avec le contexte rendu le mode full ou fast, au-dessus du réglage ; toute
+// autre valeur est refusée.
+func WithVerifyMode(ctx context.Context, rawMode string) (context.Context, error) {
+	mode, err := pipeline.ParseVerifyMode(rawMode)
+	if err != nil {
+		return ctx, err
+	}
+	return pipeline.WithVerifyMode(ctx, mode), nil
+}

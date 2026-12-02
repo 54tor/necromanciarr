@@ -43,6 +43,7 @@ type fakeService struct {
 	volumeProbe         *app.VolumeProbeResult
 	lastSettingValue    json.RawMessage
 	lastElement         map[string]any
+	verifyModeSeen      []string
 }
 
 func (fake *fakeService) record(method string, arguments ...any) {
@@ -53,8 +54,10 @@ func (fake *fakeService) called(method string) bool {
 	return slices.ContainsFunc(fake.calls, func(call string) bool { return call == method || strings.HasPrefix(call, method+" ") })
 }
 
-func (fake *fakeService) RunStage(_ context.Context, stage pipeline.Stage) (pipeline.Result, error) {
+func (fake *fakeService) RunStage(ctx context.Context, stage pipeline.Stage) (pipeline.Result, error) {
 	fake.record("RunStage", stage)
+	overrideMode, _ := pipeline.VerifyModeOverride(ctx)
+	fake.verifyModeSeen = append(fake.verifyModeSeen, string(overrideMode))
 	return pipeline.Result{Stage: stage, Processed: 2, Reasons: map[string]int{"no_exact_size": 1}}, fake.err
 }
 
@@ -871,4 +874,37 @@ func (*fakeService) LoginWithTOTP(context.Context, string, string, app.ClientInf
 
 func (*fakeService) RemoveTOTP(context.Context, string, string) error {
 	return errAccountNotFaked
+}
+
+func TestVerifyCommand_modeFlagReachesTheStage(t *testing.T) {
+	configDir := writeDoctorConfig(t, `{}`)
+	for _, arguments := range [][]string{{"verify", "--mode", "full"}, {"verify", "--mode=full"}} {
+		fake := &fakeService{}
+		useFakeService(t, fake)
+		result := runCli(t, configDir, arguments...)
+		if result.exitCode != 0 || !slices.Equal(fake.verifyModeSeen, []string{"full"}) {
+			t.Fatalf("%v: valeurObtenue exit %d modes %v, valeurAttendue exit 0 modes [full]", arguments, result.exitCode, fake.verifyModeSeen)
+		}
+	}
+}
+
+func TestVerifyCommand_withoutModeLeavesTheSetting(t *testing.T) {
+	fake := &fakeService{}
+	useFakeService(t, fake)
+	runCli(t, writeDoctorConfig(t, `{}`), "verify")
+	if !slices.Equal(fake.verifyModeSeen, []string{""}) {
+		t.Fatalf("valeurObtenue %v, valeurAttendue [\"\"]", fake.verifyModeSeen)
+	}
+}
+
+func TestVerifyCommand_unknownModeIsUsageError(t *testing.T) {
+	configDir := writeDoctorConfig(t, `{}`)
+	for _, arguments := range [][]string{{"verify", "--mode", "sampled"}, {"verify", "--mode", "fast", "--mode", "full"}, {"scan", "--mode", "fast"}} {
+		fake := &fakeService{}
+		useFakeService(t, fake)
+		result := runCli(t, configDir, arguments...)
+		if result.exitCode != usageExitCode || fake.called("RunStage") {
+			t.Fatalf("%v: valeurObtenue exit %d calls %v, valeurAttendue exit %d et aucun RunStage", arguments, result.exitCode, fake.calls, usageExitCode)
+		}
+	}
 }

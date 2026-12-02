@@ -57,6 +57,8 @@ const (
 	KeyErrorWebConfirmRequired     Key = "error.web.confirm_required"
 	KeyErrorWebUnknownStage        Key = "error.web.unknown_stage"
 	KeyErrorWebRefreshStage        Key = "error.web.refresh_stage"
+	KeyErrorWebModeStage           Key = "error.web.mode_stage"
+	KeyErrorWebVerifyMode          Key = "error.web.verify_mode"
 	KeyErrorWebJobNotFound         Key = "error.web.job_not_found"
 	KeyErrorWebJobRunning          Key = "error.web.job_running"
 	KeyErrorWebJobNotRunning       Key = "error.web.job_not_running"
@@ -77,5 +79,5 @@ var errorKeys = []Key{
 	KeyErrorWebUnknownHost, KeyErrorWebCrossSite, KeyErrorWebBearerToken, KeyErrorWebContentType, KeyErrorWebUnknownRoute,
 	KeyErrorWebBodyTooLarge, KeyErrorWebInvalidJSON, KeyErrorWebPositiveInteger, KeyErrorWebNonNegativeInteger,
 	KeyErrorWebUnknownQuery, KeyErrorWebBoolean, KeyErrorWebCandidateNotInGroup, KeyErrorWebConfirmRequired,
-	KeyErrorWebUnknownStage, KeyErrorWebRefreshStage, KeyErrorWebJobNotFound, KeyErrorWebJobRunning, KeyErrorWebJobNotRunning, KeyErrorWebShuttingDown, KeyErrorWebMethodNotAllowed,
+	KeyErrorWebUnknownStage, KeyErrorWebRefreshStage, KeyErrorWebModeStage, KeyErrorWebVerifyMode, KeyErrorWebJobNotFound, KeyErrorWebJobRunning, KeyErrorWebJobNotRunning, KeyErrorWebShuttingDown, KeyErrorWebMethodNotAllowed,
 }

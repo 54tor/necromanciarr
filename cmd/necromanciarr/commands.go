@@ -32,6 +32,7 @@ const (
 	flagLimit            = "limit"
 	flagOffset           = "offset"
 	flagSource           = "source"
+	flagMode             = "mode"
 )
 
 // Noms des actions du registre appelées par chaque sous-commande (parité CLI et web).
@@ -173,9 +174,18 @@ func init() {
 }
 
 func stageCommand(stage pipeline.Stage) command {
+	var valueFlags []string
+	if app.StageUsesVerifyMode(stage) {
+		valueFlags = []string{flagMode}
+	}
 	return command{
-		path: []string{string(stage)}, summaryKey: i18n.KeyCLISummaryStage, summaryParams: map[string]string{"stage": string(stage)}, actions: []string{actionRun},
+		valueFlags: valueFlags,
+		path:       []string{string(stage)}, summaryKey: i18n.KeyCLISummaryStage, summaryParams: map[string]string{"stage": string(stage)}, actions: []string{actionRun},
 		execute: func(ctx context.Context, call *invocation) (output, error) {
+			ctx, err := withRequestedVerifyMode(ctx, call)
+			if err != nil {
+				return output{}, err
+			}
 			result, err := call.service.RunStage(ctx, stage)
 			if err != nil {
 				return output{}, err
@@ -183,6 +193,21 @@ func stageCommand(stage pipeline.Stage) command {
 			return output{jsonValue: result, text: func(writer io.Writer) { writeStageResult(writer, call.translator, result) }, warnings: stageWarnings(call.translator, result)}, nil
 		},
 	}
+}
+
+// withRequestedVerifyMode applique --mode (une seule fois, fast ou full) ; sans l'option le réglage s'applique.
+func withRequestedVerifyMode(ctx context.Context, call *invocation) (context.Context, error) {
+	if !call.has(flagMode) {
+		return ctx, nil
+	}
+	if len(call.flags[flagMode]) > 1 {
+		return ctx, fmt.Errorf("%w: --%s given more than once", config.ErrUsage, flagMode)
+	}
+	modeContext, err := app.WithVerifyMode(ctx, call.value(flagMode))
+	if err != nil {
+		return ctx, fmt.Errorf("%w: --%s must be fast or full", config.ErrUsage, flagMode)
+	}
+	return modeContext, nil
 }
 
 func stageWarnings(translator i18n.Translator, result pipeline.Result) []string {

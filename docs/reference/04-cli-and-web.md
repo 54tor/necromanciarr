@@ -8,7 +8,7 @@ Syntaxe : `necromanciarr <command> [arguments] [options]`. Les arguments positio
 
 | Commande | Effet | Options |
 |---|---|---|
-| `scan`, `match`, `verify`, `link`, `seed` | lance une étape ([01-pipeline.md](01-pipeline.md)) | |
+| `scan`, `match`, `verify`, `link`, `seed` | lance une étape ([01-pipeline.md](01-pipeline.md)) | `verify` seulement : `--mode fast` ou `--mode full` pour ce lancement, sinon le réglage `verifyMode` ; autre valeur ou option répétée : code de sortie 2 |
 | `status` | candidats par état, propositions par décision, étapes d'application, mode cross-seed effectif, torrents vérifiés non proposés (`held`, une ligne `held:` par torrent avec la raison) | |
 | `proposals list` | liste les propositions | `--kind K`, `--state S`, `--group G`, `--source S`, `--current-only` |
 | `proposals accept <id>` | accepte une proposition de torrent | `--allow-partial-pack` |
@@ -179,7 +179,7 @@ Pour un client de l'API : seuls 401 `session_required` et 401 `bearer_disabled` 
 | POST | `/api/proposals/{id}/choose` | `proposals choose` | `{"candidate_id": n}` (le candidat de la proposition ou un membre de son litige) | 200 |
 | POST | `/api/proposals/{id}/force` | `proposals force` | `{"confirm": true}` | 200 |
 | POST | `/api/groups/{id}/accept` | `proposals accept-group` | | 200 |
-| POST | `/api/stages/{stage}/run` | `run` | `stage` parmi `scan match verify link seed` ; `?refresh=1` (ou `true`) pour `match` seulement : ignore le cache des recherches du fournisseur et le réécrit, `refresh=1` sur une autre étape, une valeur illisible (autre que `1`, `true`, `0`, `false`, ou clé répétée) ou un paramètre inconnu donne 400 | 202, job |
+| POST | `/api/stages/{stage}/run` | `run` | `stage` parmi `scan match verify link seed` ; `?refresh=1` (ou `true`) pour `match` seulement : ignore le cache des recherches du fournisseur et le réécrit, `refresh=1` sur une autre étape, une valeur illisible (autre que `1`, `true`, `0`, `false`, ou clé répétée) ou un paramètre inconnu donne 400 ; `?mode=fast` ou `?mode=full` pour `verify` seulement : mode de ce lancement, sinon le réglage `verifyMode` ; sur une autre étape, une autre valeur ou une clé répétée : 400 | 202, job |
 | POST | `/api/dedupe/plan` | `dedupe plan` | | 202, job |
 | POST | `/api/dedupe/{id}/apply` | `dedupe apply` | `{"dry_run": bool, "accept_pending": bool}` | 202, job |
 | POST | `/api/repair/scan` | `repair scan` | `{"directory": "..."}` | 202, job |

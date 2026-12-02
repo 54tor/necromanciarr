@@ -49,11 +49,13 @@ type fakeService struct {
 	stageGate   chan struct{}
 	// freshSearchSeen note, par appel de RunStage, si le contexte contenait le drapeau de recherche fraîche.
 	freshSearchSeen []bool
-	lastFilter      app.ProposalFilter
-	lastLinks       app.LinkFilter
-	linkPage        app.LinkPage
-	sourceRows      []app.SourceRow
-	volumeRows      []app.VolumeRow
+	// verifyModeSeen note, par appel de RunStage, le mode de vérification posé dans le contexte (vide si aucun).
+	verifyModeSeen []string
+	lastFilter     app.ProposalFilter
+	lastLinks      app.LinkFilter
+	linkPage       app.LinkPage
+	sourceRows     []app.SourceRow
+	volumeRows     []app.VolumeRow
 	// language est la langue du Translator (anglais si vide), pour comparer fr et en.
 	language i18n.Language
 	// panicValue fait paniquer RunStage avec cette valeur (job qui plante).
@@ -87,6 +89,8 @@ func (fake *fakeService) RunStage(ctx context.Context, stage pipeline.Stage) (pi
 	err := fake.record("RunStage", stage)
 	fake.mutex.Lock()
 	fake.freshSearchSeen = append(fake.freshSearchSeen, pipeline.IsFreshSearch(ctx))
+	overrideMode, _ := pipeline.VerifyModeOverride(ctx)
+	fake.verifyModeSeen = append(fake.verifyModeSeen, string(overrideMode))
 	fake.mutex.Unlock()
 	if fake.panicValue != nil {
 		panic(fake.panicValue)

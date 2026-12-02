@@ -8,7 +8,7 @@ Syntax: `necromanciarr <command> [arguments] [options]`. Positional arguments co
 
 | Command | Effect | Options |
 |---|---|---|
-| `scan`, `match`, `verify`, `link`, `seed` | runs a stage ([01-pipeline.md](01-pipeline.md)) | |
+| `scan`, `match`, `verify`, `link`, `seed` | runs a stage ([01-pipeline.md](01-pipeline.md)) | `verify` only: `--mode fast` or `--mode full` for this run, otherwise the `verifyMode` setting; any other value or a repeated option: exit code 2 |
 | `status` | candidates by state, proposals by decision, application steps, effective cross-seed mode, verified torrents not proposed (`held`, one `held:` line per torrent with the reason) | |
 | `proposals list` | lists the proposals | `--kind K`, `--state S`, `--group G`, `--source S`, `--current-only` |
 | `proposals accept <id>` | accepts a torrent proposal | `--allow-partial-pack` |
@@ -179,7 +179,7 @@ For an API client: only 401 `session_required` and 401 `bearer_disabled` mean th
 | POST | `/api/proposals/{id}/choose` | `proposals choose` | `{"candidate_id": n}` (the proposal's candidate or a member of its conflict) | 200 |
 | POST | `/api/proposals/{id}/force` | `proposals force` | `{"confirm": true}` | 200 |
 | POST | `/api/groups/{id}/accept` | `proposals accept-group` | | 200 |
-| POST | `/api/stages/{stage}/run` | `run` | `stage` among `scan match verify link seed`; `?refresh=1` (or `true`) for `match` only: skips the provider search cache and rewrites it, `refresh=1` on another stage, an unreadable value (anything but `1`, `true`, `0`, `false`, or a repeated key) or an unknown parameter gives 400 | 202, job |
+| POST | `/api/stages/{stage}/run` | `run` | `stage` among `scan match verify link seed`; `?refresh=1` (or `true`) for `match` only: skips the provider search cache and rewrites it, `refresh=1` on another stage, an unreadable value (anything but `1`, `true`, `0`, `false`, or a repeated key) or an unknown parameter gives 400; `?mode=fast` or `?mode=full` for `verify` only: the mode of this run, otherwise the `verifyMode` setting; on another stage, with another value or a repeated key: 400 | 202, job |
 | POST | `/api/dedupe/plan` | `dedupe plan` | | 202, job |
 | POST | `/api/dedupe/{id}/apply` | `dedupe apply` | `{"dry_run": bool, "accept_pending": bool}` | 202, job |
 | POST | `/api/repair/scan` | `repair scan` | `{"directory": "..."}` | 202, job |

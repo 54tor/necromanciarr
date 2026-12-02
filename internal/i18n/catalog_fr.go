@@ -53,6 +53,8 @@ var french = map[Key]string{
 	KeyErrorWebConfirmRequired:              "force réécrit des pièces à cheval sur des fichiers liés : confirmer avec {\"confirm\": true}",
 	KeyErrorWebUnknownStage:                 "étape inconnue {stage}",
 	KeyErrorWebRefreshStage:                 "{name} ne s'applique qu'à l'étape match",
+	KeyErrorWebModeStage:                    "{name} ne s'applique qu'à l'étape verify",
+	KeyErrorWebVerifyMode:                   "{name} doit valoir fast ou full",
 	KeyErrorWebJobNotFound:                  "job introuvable",
 	KeyErrorWebJobRunning:                   "une autre action longue est en cours",
 	KeyErrorWebJobNotRunning:                "ce job n'est pas en cours",

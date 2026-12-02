@@ -39,9 +39,15 @@ func WithVerifyMode(ctx context.Context, mode VerifyMode) context.Context {
 	return context.WithValue(ctx, verifyModeKey{}, mode)
 }
 
+// VerifyModeOverride rend le mode imposé par WithVerifyMode, et false si le contexte n'en porte pas.
+func VerifyModeOverride(ctx context.Context) (VerifyMode, bool) {
+	mode, isSet := ctx.Value(verifyModeKey{}).(VerifyMode)
+	return mode, isSet && mode != ""
+}
+
 // verifyMode est le mode du contexte s'il est posé, sinon Deps.VerifyMode, sinon full.
 func (deps Deps) verifyMode(ctx context.Context) VerifyMode {
-	if mode, isSet := ctx.Value(verifyModeKey{}).(VerifyMode); isSet && mode != "" {
+	if mode, isSet := VerifyModeOverride(ctx); isSet {
 		return mode
 	}
 	if deps.VerifyMode != "" {

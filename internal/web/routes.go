@@ -75,6 +75,7 @@ const (
 	queryLimit       = "limit"
 	queryOffset      = "offset"
 	queryRefresh     = "refresh"
+	queryMode        = "mode"
 )
 
 func pathID(request *http.Request, name string) (int64, error) {
@@ -301,16 +302,26 @@ func runStage(handler *Handler, request *http.Request) (any, int, error) {
 		if err := decodeBody(request, &struct{}{}); err != nil {
 			return nil, 0, err
 		}
-		if err := requireKnownQuery(request.URL.Query(), queryRefresh); err != nil {
+		if err := requireKnownQuery(request.URL.Query(), queryRefresh, queryMode); err != nil {
 			return nil, 0, err
 		}
 		fresh, err := freshSearchRequested(request.URL.Query(), app.StageUsesSearchCache(stage))
 		if err != nil {
 			return nil, 0, err
 		}
+		rawMode, err := verifyModeRequested(request.URL.Query(), app.StageUsesVerifyMode(stage))
+		if err != nil {
+			return nil, 0, err
+		}
 		return handler.startJob("run", func(ctx context.Context) (any, error) {
 			if fresh {
 				ctx = app.WithFreshSearch(ctx)
+			}
+			if rawMode != "" {
+				var modeErr error
+				if ctx, modeErr = app.WithVerifyMode(ctx, rawMode); modeErr != nil {
+					return nil, modeErr
+				}
 			}
 			return handler.service.RunStage(ctx, stage)
 		})
@@ -339,6 +350,24 @@ func freshSearchRequested(query url.Values, stageUsesCache bool) (bool, error) {
 		return false, newAPIError(http.StatusBadRequest, errorCodeUsage, named(i18n.KeyErrorWebRefreshStage, queryRefresh))
 	}
 	return fresh, nil
+}
+
+// verifyModeRequested lit mode (fast ou full, une seule fois) ; mode ne vaut que pour l'étape verify. Rend "" si absent.
+func verifyModeRequested(query url.Values, stageUsesMode bool) (string, error) {
+	values, present := query[queryMode]
+	if !present {
+		return "", nil
+	}
+	if !stageUsesMode {
+		return "", newAPIError(http.StatusBadRequest, errorCodeUsage, named(i18n.KeyErrorWebModeStage, queryMode))
+	}
+	if len(values) != 1 {
+		return "", newAPIError(http.StatusBadRequest, errorCodeUsage, named(i18n.KeyErrorWebVerifyMode, queryMode))
+	}
+	if _, err := app.WithVerifyMode(context.Background(), values[0]); err != nil {
+		return "", newAPIError(http.StatusBadRequest, errorCodeUsage, named(i18n.KeyErrorWebVerifyMode, queryMode))
+	}
+	return values[0], nil
 }
 
 func planDedupe(handler *Handler, request *http.Request) (any, int, error) {

@@ -53,6 +53,8 @@ var english = map[Key]string{
 	KeyErrorWebConfirmRequired:              "force rewrites pieces that straddle linked files: confirm with {\"confirm\": true}",
 	KeyErrorWebUnknownStage:                 "unknown stage {stage}",
 	KeyErrorWebRefreshStage:                 "{name} only applies to the match stage",
+	KeyErrorWebModeStage:                    "{name} only applies to the verify stage",
+	KeyErrorWebVerifyMode:                   "{name} must be fast or full",
 	KeyErrorWebJobNotFound:                  "job not found",
 	KeyErrorWebJobRunning:                   "another long action is running",
 	KeyErrorWebJobNotRunning:                "this job is not running",
