@@ -35,7 +35,7 @@ type Assignment struct {
 type OpenFunc func(path string) (io.ReaderAt, error)
 
 // Options règle le départage : Budget plafonne les octets lus (0 = sans limite), Limiter plafonne le débit (nil = sans plafond),
-// SizeOnly interdit toute lecture : seule la taille attribue, les fichiers de même taille restent ambigus.
+// SizeOnly interdit toute lecture : seule la taille compte, les fichiers de même taille restent ambigus.
 type Options struct {
 	Budget   int64
 	Limiter  torrentcheck.Limiter

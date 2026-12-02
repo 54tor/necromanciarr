@@ -96,7 +96,7 @@ func runVerify(ctx context.Context, deps Deps) (Result, error) {
 	return result, errors.Join(stageErr, reevaluateCap(finalCtx, deps, &result), refreshGroups(finalCtx, deps, &result))
 }
 
-// verifyCandidates liste les candidats matched et fetched, puis ceux validés en fast à hacher : tous en full, les seuls
+// verifyCandidates liste les postulants matched et fetched, puis ceux validés en fast à hacher : tous en full, les seuls
 // disputés en fast.
 func verifyCandidates(ctx context.Context, deps Deps, mode VerifyMode, contested map[int64]struct{}) ([]store.Candidate, error) {
 	candidates, err := deps.Store.ListCandidatesByState(ctx, store.CandidateMatched, store.CandidateFetched)
@@ -128,7 +128,7 @@ type candidateRun struct {
 	candidateIndex, candidateCount int
 	// mode est le mode effectif du candidat en cours (forCandidate) : celui de l'exécution, ou full s'il est disputé.
 	mode VerifyMode
-	// contested liste les candidats disputés d'un lancement fast ; hashedForContest marque celui qui est haché pour ça.
+	// contested liste les postulants disputés d'un lancement fast ; hashedForContest marque celui qui est haché pour ça.
 	contested        map[int64]struct{}
 	hashedForContest bool
 }

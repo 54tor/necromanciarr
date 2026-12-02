@@ -60,7 +60,7 @@ func (deps Deps) verifyMode(ctx context.Context) VerifyMode {
 	return VerifyModeFull
 }
 
-// contestedCandidates charge, pour un lancement fast seulement, les candidats disputés ; un lancement full hache tout.
+// contestedCandidates charge, pour un lancement fast seulement, les postulants disputés ; un lancement full hache tout.
 func contestedCandidates(ctx context.Context, deps Deps, mode VerifyMode) (map[int64]struct{}, error) {
 	if mode != VerifyModeFast {
 		return nil, nil
