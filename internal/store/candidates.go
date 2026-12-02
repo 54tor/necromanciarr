@@ -407,7 +407,7 @@ func (openedStore *Store) ListCandidatesByState(ctx context.Context, states ...C
 	return queryCandidates(ctx, openedStore.database, query+` ORDER BY id`, arguments...)
 }
 
-// ListFastVerifiedCandidates renvoie les candidats verified dont la vérification n'est pas à la fois terminée et full
+// ListFastVerifiedCandidates renvoie les lignes candidate verified dont la vérification n'est pas à la fois terminée et full
 // (validée en fast, ou re-hachage interrompu), qu'aucune proposition appliquée n'a consommés, triés par identifiant.
 func (openedStore *Store) ListFastVerifiedCandidates(ctx context.Context) ([]Candidate, error) {
 	query := candidateSelect + ` WHERE state = ? AND EXISTS (SELECT 1 FROM verifications
@@ -418,7 +418,7 @@ func (openedStore *Store) ListFastVerifiedCandidates(ctx context.Context) ([]Can
 		string(VerificationModeFull), string(ProposalApplied))
 }
 
-// ListContestedCandidateIDs rend les candidats dont un fichier local est aussi associé à un candidat vivant (matched,
+// ListContestedCandidateIDs rend les lignes candidate dont un fichier local est aussi associé à un candidat vivant (matched,
 // fetched ou verified) d'un autre infohash ; un même infohash chez deux trackers est le même contenu, pas un rival.
 func (openedStore *Store) ListContestedCandidateIDs(ctx context.Context) (map[int64]struct{}, error) {
 	rows, err := openedStore.database.QueryContext(ctx, `SELECT DISTINCT own_files.candidate_id FROM candidate_files own_files
