@@ -203,11 +203,11 @@ func withRequestedVerifyMode(ctx context.Context, call *invocation) (context.Con
 	if len(call.flags[flagMode]) > 1 {
 		return ctx, fmt.Errorf("%w: --%s given more than once", config.ErrUsage, flagMode)
 	}
-	modeContext, err := app.WithVerifyMode(ctx, call.value(flagMode))
+	mode, err := app.ParseVerifyMode(call.value(flagMode))
 	if err != nil {
 		return ctx, fmt.Errorf("%w: --%s must be fast or full", config.ErrUsage, flagMode)
 	}
-	return modeContext, nil
+	return app.WithVerifyMode(ctx, mode), nil
 }
 
 func stageWarnings(translator i18n.Translator, result pipeline.Result) []string {

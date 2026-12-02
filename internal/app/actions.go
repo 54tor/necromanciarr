@@ -176,12 +176,13 @@ func WithFreshSearch(ctx context.Context) context.Context { return pipeline.With
 // StageUsesVerifyMode dit si l'étape lit le mode de vérification (seule l'étape verify).
 func StageUsesVerifyMode(stage pipeline.Stage) bool { return stage == pipeline.StageVerify }
 
-// WithVerifyMode impose à l'étape lancée avec le contexte rendu le mode full ou fast, au-dessus du réglage ; toute
-// autre valeur est refusée.
-func WithVerifyMode(ctx context.Context, rawMode string) (context.Context, error) {
-	mode, err := pipeline.ParseVerifyMode(rawMode)
-	if err != nil {
-		return ctx, err
-	}
-	return pipeline.WithVerifyMode(ctx, mode), nil
+// VerifyMode est le mode de vérification (full ou fast) qu'une exécution peut imposer au-dessus du réglage.
+type VerifyMode = pipeline.VerifyMode
+
+// ParseVerifyMode n'accepte que full et fast.
+func ParseVerifyMode(rawMode string) (VerifyMode, error) { return pipeline.ParseVerifyMode(rawMode) }
+
+// WithVerifyMode impose à l'étape lancée avec le contexte rendu le mode donné, au-dessus du réglage.
+func WithVerifyMode(ctx context.Context, mode VerifyMode) context.Context {
+	return pipeline.WithVerifyMode(ctx, mode)
 }

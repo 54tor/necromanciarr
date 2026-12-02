@@ -309,7 +309,7 @@ func runStage(handler *Handler, request *http.Request) (any, int, error) {
 		if err != nil {
 			return nil, 0, err
 		}
-		rawMode, err := verifyModeRequested(request.URL.Query(), app.StageUsesVerifyMode(stage))
+		mode, err := verifyModeRequested(request.URL.Query(), app.StageUsesVerifyMode(stage))
 		if err != nil {
 			return nil, 0, err
 		}
@@ -317,11 +317,8 @@ func runStage(handler *Handler, request *http.Request) (any, int, error) {
 			if fresh {
 				ctx = app.WithFreshSearch(ctx)
 			}
-			if rawMode != "" {
-				var modeErr error
-				if ctx, modeErr = app.WithVerifyMode(ctx, rawMode); modeErr != nil {
-					return nil, modeErr
-				}
+			if mode != "" {
+				ctx = app.WithVerifyMode(ctx, mode)
 			}
 			return handler.service.RunStage(ctx, stage)
 		})
@@ -353,7 +350,7 @@ func freshSearchRequested(query url.Values, stageUsesCache bool) (bool, error) {
 }
 
 // verifyModeRequested lit mode (fast ou full, une seule fois) ; mode ne vaut que pour l'étape verify. Rend "" si absent.
-func verifyModeRequested(query url.Values, stageUsesMode bool) (string, error) {
+func verifyModeRequested(query url.Values, stageUsesMode bool) (app.VerifyMode, error) {
 	values, present := query[queryMode]
 	if !present {
 		return "", nil
@@ -364,10 +361,11 @@ func verifyModeRequested(query url.Values, stageUsesMode bool) (string, error) {
 	if len(values) != 1 {
 		return "", newAPIError(http.StatusBadRequest, errorCodeUsage, named(i18n.KeyErrorWebVerifyMode, queryMode))
 	}
-	if _, err := app.WithVerifyMode(context.Background(), values[0]); err != nil {
+	mode, err := app.ParseVerifyMode(values[0])
+	if err != nil {
 		return "", newAPIError(http.StatusBadRequest, errorCodeUsage, named(i18n.KeyErrorWebVerifyMode, queryMode))
 	}
-	return values[0], nil
+	return mode, nil
 }
 
 func planDedupe(handler *Handler, request *http.Request) (any, int, error) {
