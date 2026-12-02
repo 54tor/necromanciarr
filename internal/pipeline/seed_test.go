@@ -411,3 +411,32 @@ func TestSeed_fastVerifiedCandidateIsNeverAddedWithSkipChecking(t *testing.T) {
 		t.Fatalf("valeurObtenue present=%v skip_checking=%v, valeurAttendue an add with skip_checking=%v", present, valeurObtenue, valeurAttendue)
 	}
 }
+
+// inProgressVerificationStore rend la vérification enregistrée comme encore en cours : le store réel vide alors
+// l'empreinte d'association et Seed refuserait avant d'atteindre la garde skip_checking.
+type inProgressVerificationStore struct {
+	Store
+}
+
+func (tampered inProgressVerificationStore) LoadVerification(ctx context.Context, candidateID int64) (store.Verification, bool, error) {
+	verification, found, err := tampered.Store.LoadVerification(ctx, candidateID)
+	verification.State = store.VerificationInProgress
+	return verification, found, err
+}
+
+func TestSeed_inProgressVerificationIsNeverAddedWithSkipChecking(t *testing.T) {
+	fixture := newApplyFixture(t)
+	fixture.skipRecheck = true
+	candidate, _ := fixture.linkedProposal(movieOnly(), store.ProposalFull)
+	fixture.stageStore = inProgressVerificationStore{Store: fixture.store}
+
+	result := fixture.mustRunStage(StageSeed)
+
+	added, present := fixture.client.added[candidate.Infohash]
+	valeurAttendue := false
+	valeurObtenue := added.options.SkipChecking
+	if !present || valeurObtenue != valeurAttendue {
+		t.Fatalf("valeurObtenue present=%v skip_checking=%v (result %+v), valeurAttendue an add with skip_checking=%v",
+			present, valeurObtenue, result, valeurAttendue)
+	}
+}

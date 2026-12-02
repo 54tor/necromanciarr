@@ -279,8 +279,8 @@ func (run seedRun) recordedUnproven(ctx context.Context) (map[string]bool, error
 }
 
 // verifiedComplete : seul un torrent complet dont NOTRE vérification a couvert toutes les pièces peut être repris ;
-// l'import skipRecheck de cross-seed ne l'emporte jamais sur ce principe. hashed est faux pour une vérification fast,
-// dont aucune pièce n'a été hachée.
+// l'import skipRecheck de cross-seed ne l'emporte jamais sur ce principe. hashed n'est vrai que pour une vérification
+// full terminée : une vérification fast n'a haché aucune pièce, une vérification en cours pas toutes.
 func (run seedRun) verifiedComplete(ctx context.Context, proposal store.Proposal, candidateID int64) (complete, hashed bool, err error) {
 	isCompleteKind := proposal.Kind == store.ProposalFull || proposal.Kind == store.ProposalCrossSeed
 	if !isCompleteKind {
@@ -291,7 +291,8 @@ func (run seedRun) verifiedComplete(ctx context.Context, proposal store.Proposal
 		return false, false, err
 	}
 	complete = found && verification.TotalPieces > 0 && verification.VerifiedPieces == verification.TotalPieces
-	return complete, verification.Mode == store.VerificationModeFull, nil
+	hashed = verification.State == store.VerificationComplete && verification.Mode == store.VerificationModeFull
+	return complete, hashed, nil
 }
 
 // findTorrent interroge le client par hash : la liste entière d'un gros client dépasserait le plafond de réponse.

@@ -1280,18 +1280,20 @@ func TestUpgradeSchema_existingVerificationsReadAsFull(t *testing.T) {
 	}
 }
 
-func TestListFastVerifiedCandidates_skipsFullAndApplied(t *testing.T) {
+func TestListFastVerifiedCandidates_skipsCompleteFullAndApplied(t *testing.T) {
 	ctx := context.Background()
 	openedStore := openTestStore(t)
 	type scenario struct {
-		infohash string
-		mode     VerificationMode
-		decision ProposalDecision
+		infohash    string
+		mode        VerificationMode
+		decision    ProposalDecision
+		interrupted bool
 	}
 	scenarios := []scenario{
-		{"aa", VerificationModeFast, ProposalPending},
-		{"bb", VerificationModeFull, ProposalPending},
-		{"cc", VerificationModeFast, ProposalApplied},
+		{"aa", VerificationModeFast, ProposalPending, false},
+		{"bb", VerificationModeFull, ProposalPending, false},
+		{"cc", VerificationModeFast, ProposalApplied, false},
+		{"dd", VerificationModeFull, ProposalPending, true},
 	}
 	candidateIDs := make([]int64, len(scenarios))
 	for index, current := range scenarios {
@@ -1305,6 +1307,13 @@ func TestListFastVerifiedCandidates_skipsFullAndApplied(t *testing.T) {
 		verification := Verification{CandidateID: candidateID, TotalPieces: 1, Mode: current.mode}
 		if err := openedStore.CompleteVerification(ctx, verification, files, testNow); err != nil {
 			t.Fatal(err)
+		}
+		if current.interrupted {
+			// Un re-hachage full interrompu remplace la vérification terminée par une vérification en cours.
+			verification.State = VerificationInProgress
+			if err := openedStore.SaveVerification(ctx, verification, testNow); err != nil {
+				t.Fatal(err)
+			}
 		}
 		proposalID, err := openedStore.CreateProposal(ctx, Proposal{CandidateID: candidateID, Kind: ProposalFull}, testNow)
 		if err != nil {
@@ -1323,7 +1332,12 @@ func TestListFastVerifiedCandidates_skipsFullAndApplied(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(gotValue) != 1 || gotValue[0].ID != candidateIDs[0] {
-		t.Fatalf("gotValue %+v, expectedValue only candidate %d", gotValue, candidateIDs[0])
+	valeurAttendue := []int64{candidateIDs[0], candidateIDs[3]}
+	var valeurObtenue []int64
+	for _, candidate := range gotValue {
+		valeurObtenue = append(valeurObtenue, candidate.ID)
+	}
+	if !slices.Equal(valeurObtenue, valeurAttendue) {
+		t.Fatalf("valeurObtenue %v, valeurAttendue %v", valeurObtenue, valeurAttendue)
 	}
 }

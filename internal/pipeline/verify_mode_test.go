@@ -203,3 +203,34 @@ func TestVerify_fastRunLeavesFastVerifiedCandidatesAlone(t *testing.T) {
 		t.Fatalf("valeurObtenue %d processed (result %+v), valeurAttendue 0", valeurObtenue, result)
 	}
 }
+
+func TestVerify_fullRunResumesAnInterruptedRehashOfAFastVerifiedCandidate(t *testing.T) {
+	fixture := newVerifyFixture(t)
+	candidate := fixture.addCandidate("Movie.2020", "", []torrentEntry{
+		{path: "movie.mkv", content: patternBytes(3, 4*verifyPieceLength), localName: "movie.mkv"},
+	})
+	fixture.runWithMode(context.Background(), VerifyModeFast)
+	interruptedCtx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	fixture.limiter = &cancellingLimiter{cancel: cancel, letReadThrough: true}
+	interruptedDeps := fixture.deps()
+	interruptedDeps.VerifyMode = VerifyModeFull
+	_, _ = Run(interruptedCtx, StageVerify, interruptedDeps)
+	interrupted, _ := fixture.verification(candidate.ID)
+	fixture.limiter = nil
+
+	result := fixture.runWithMode(context.Background(), VerifyModeFull)
+
+	verification, _ := fixture.verification(candidate.ID)
+	proposal := singleProposalOfKind(t, fixture.proposalsOf(candidate.ID), store.ProposalFull)
+	valeurAttendue := verification.TotalPieces
+	valeurObtenue := countBits(verification.VerifiedBitset, verification.TotalPieces)
+	isExpected := interrupted.State == store.VerificationInProgress && result.Resumed == 1 &&
+		verification.State == store.VerificationComplete && verification.Mode == store.VerificationModeFull &&
+		valeurObtenue == valeurAttendue && !hasWarning(proposal, i18n.KeyWarningNotHashed)
+	if !isExpected {
+		t.Fatalf("valeurObtenue %d verified pieces, interrupted %+v, verification %+v, result %+v, proposal %+v ; "+
+			"valeurAttendue the interrupted rehash resumed and completed in full mode, without the not-hashed warning",
+			valeurObtenue, interrupted, verification, result, proposal)
+	}
+}

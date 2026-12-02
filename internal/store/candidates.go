@@ -407,15 +407,15 @@ func (openedStore *Store) ListCandidatesByState(ctx context.Context, states ...C
 	return queryCandidates(ctx, openedStore.database, query+` ORDER BY id`, arguments...)
 }
 
-// ListFastVerifiedCandidates renvoie les candidats verified dont la vérification terminée a été faite en mode fast et
-// qu'aucune proposition appliquée n'a consommés, triés par identifiant.
+// ListFastVerifiedCandidates renvoie les candidats verified dont la vérification n'est pas à la fois terminée et full
+// (validée en fast, ou re-hachage interrompu), qu'aucune proposition appliquée n'a consommés, triés par identifiant.
 func (openedStore *Store) ListFastVerifiedCandidates(ctx context.Context) ([]Candidate, error) {
 	query := candidateSelect + ` WHERE state = ? AND EXISTS (SELECT 1 FROM verifications
-	WHERE verifications.candidate_id = torrent_candidates.id AND verifications.state = ? AND verifications.mode = ?)
+	WHERE verifications.candidate_id = torrent_candidates.id AND NOT (verifications.state = ? AND verifications.mode = ?))
 	AND NOT EXISTS (SELECT 1 FROM proposals WHERE proposals.candidate_id = torrent_candidates.id AND proposals.decision = ?)
 	ORDER BY id`
 	return queryCandidates(ctx, openedStore.database, query, string(CandidateVerified), string(VerificationComplete),
-		string(VerificationModeFast), string(ProposalApplied))
+		string(VerificationModeFull), string(ProposalApplied))
 }
 
 const candidateSelect = `SELECT id, infohash, tracker, name, total_size, provider_json, source, torrent_sealed IS NOT NULL, state, group_id,
