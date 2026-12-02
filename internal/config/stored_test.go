@@ -654,7 +654,6 @@ func TestLoadWith_ignoresRadarrAndSonarrEntries(t *testing.T) {
 	valeurAttendue := "http://example.com:8080"
 
 	loadedConfig, err := LoadWith(nil, lookupFrom(environment), t.TempDir(), openFake(reader))
-
 	if err != nil {
 		t.Fatalf("valeurObtenue %v, valeurAttendue no error", err)
 	}
